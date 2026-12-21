@@ -52,8 +52,10 @@ test.describe("Portfolio summary", () => {
     const heatmap = page.getByTestId("portfolio-heatmap");
     await portfolio.buy("AAPL", 1);
     await expect(heatmap).toBeVisible();
-    await expect(heatmap.locator("rect, [data-testid^='heatmap-tile'], div").first()).toBeVisible();
-    expect(await heatmap.locator("rect, [data-testid^='heatmap-tile'], div").count()).toBeGreaterThan(0);
+    const tile = heatmap.locator("[data-testid^='heatmap-tile'], rect").filter({ hasText: "AAPL" }).first();
+    await expect(tile).toBeVisible();
+    await expect(heatmap).toContainText("AAPL");
+    await expect(heatmap).toContainText(/\d+(\.\d+)?%/);
   });
 
   test("P&L chart renders data points after at least two trades", async ({ page }) => {
@@ -64,7 +66,11 @@ test.describe("Portfolio summary", () => {
     await portfolio.buy("MSFT", 1);
     const chart = page.getByTestId("pnl-chart");
     await expect(chart).toBeVisible();
-    await expect(chart.locator("path, circle, polyline").first()).toBeVisible();
+    await expect(page.getByTestId("pnl-chart-empty")).toHaveCount(0);
+    const series = chart.locator("[data-testid='pnl-chart-svg'] path, [data-testid='pnl-chart-point']");
+    await expect(series.first()).toBeVisible();
+    const d = (await chart.locator("[data-testid='pnl-chart-svg'] path").first().getAttribute("d").catch(() => null)) ?? "";
+    expect(d).toMatch(/^M[\d.]+,[\d.]+( L[\d.]+,[\d.]+)+$/);
   });
 
   test("fresh start shows $10,000 total value and no position rows", async ({ page }) => {

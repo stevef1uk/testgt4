@@ -36,8 +36,13 @@ export default function PnlChart({
       try {
         const res = await fetch("/api/portfolio/history");
         if (!res.ok) return;
-        const json = (await res.json()) as PnlPoint[];
-        if (!cancelled) setHistory(Array.isArray(json) ? json : []);
+        const json = (await res.json()) as PnlPoint[] | { snapshots: PnlPoint[] };
+        const series = Array.isArray(json)
+          ? json
+          : Array.isArray(json?.snapshots)
+            ? json.snapshots
+            : [];
+        if (!cancelled) setHistory(series);
       } catch {
         // keep last known series on transient network errors
       }

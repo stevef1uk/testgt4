@@ -21,7 +21,7 @@ export class TradePage {
   }
 
   async goto(): Promise<void> {
-    const baseUrl = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
+    const baseUrl = process.env.E2E_BASE_URL ?? "http://localhost:8010";
     await this.page.goto(new URL("/", baseUrl).toString());
     await this.panel.waitFor();
   }
