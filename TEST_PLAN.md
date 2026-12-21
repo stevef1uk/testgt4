@@ -6,16 +6,23 @@
 Requirement: GET /api/health returns {"status": "ok"}; GET / serves the Next.js static export at finally/frontend/out/index.html or returns a 503 diagnostic when it is missing, never a placeholder.
 Level: integration
 Test file: finally/backend/tests/test_health.py
-Bead ID: closed
+Bead ID: fin-lbx
 Phase: project-foundation
 Scenarios:
 - /api/health responds 200 with status ok
-- GET / with export missing returns 503 with a diagnostic body
-- GET / with export present returns exported index.html content
+- GET / with export missing returns 503 with a diagnostic body (no placeholder page served)
+- GET / with export present returns 200 with the exported finally/frontend/out/index.html content
+- exported index.html contains the "FinAlly" heading text from the Next.js skeleton in finally/frontend/app/page.tsx and layout.tsx
+- finally/frontend/next.config.js sets output 'export' so npm run build writes finally/frontend/out/index.html
+- npm run build in finally/frontend succeeds and produces index.html (static-export/build gate from the phase qa_verify_command)
+- create_app in finally/backend/app/main.py mounts FRONTEND_OUT_DIR, defaulting to parents[2] / "frontend" / "out"
 Assertions:
 - health JSON equals {"status": "ok"} with status 200
-- 503 body names the missing index.html
+- GET / with export present has HTTP status 200 and content type text/html
+- 503 body names the missing index.html and is not a placeholder page
+- export response body contains the string "FinAlly" in a heading element
 - export response contains exported markup and no placeholder text
+- finally/frontend/out/index.html exists after the build step
 
 ### project-foundation-support
 Requirement: SQLite schema creates the six SPEC tables; lazy seed inserts user default with cash_balance 10000.0 and ten default watchlist tickers without duplicating rows on re-run; Dockerfile, docker-compose.yml, .env.example, start/stop scripts, next-env.d.ts, and db/.gitkeep exist with the SPEC-specified contents.
