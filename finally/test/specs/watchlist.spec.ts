@@ -1,7 +1,13 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, Page } from "@playwright/test";
 import { WatchlistPage } from "../pages/watchlist.page";
 
 const TICKER = "PYPL";
+
+async function apiTickers(page: Page): Promise<string[]> {
+  const res = await page.request.get("/api/watchlist");
+  expect(res.ok()).toBeTruthy();
+  return (await res.json()).map((item: { ticker: string }) => item.ticker);
+}
 
 test.describe("watchlist", () => {
   test("add and remove a ticker through the UI, verified via GET /api/watchlist", async ({ page }) => {
@@ -15,19 +21,96 @@ test.describe("watchlist", () => {
     await expect(watchlist.row(TICKER)).toBeVisible();
 
     // Verify server state.
-    const afterAdd = await page.request.get("/api/watchlist");
-    expect(afterAdd.ok()).toBeTruthy();
-    const addedTickers = (await afterAdd.json()).map((item: { ticker: string }) => item.ticker);
-    expect(addedTickers).toContain(TICKER);
+    expect(await apiTickers(page)).toContain(TICKER);
 
     // Remove through the UI.
     await watchlist.removeTicker(TICKER);
     await expect(watchlist.row(TICKER)).toHaveCount(0);
 
     // Verify server state.
-    const afterRemove = await page.request.get("/api/watchlist");
-    expect(afterRemove.ok()).toBeTruthy();
-    const remainingTickers = (await afterRemove.json()).map((item: { ticker: string }) => item.ticker);
-    expect(remainingTickers).not.toContain(TICKER);
+    expect(await apiTickers(page)).not.toContain(TICKER);
+  });
+
+  test("re-adding an existing ticker does not create a duplicate row", async ({ page }) => {
+    const watchlist = new WatchlistPage(page);
+    await page.goto("/");
+    await expect(watchlist.container).toBeVisible();
+    await expect(watchlist.row("AAPL")).toBeVisible();
+
+    await watchlist.addTicker("AAPL");
+
+    await expect(page.getByTestId("watchlist-row-AAPL")).toHaveCount(1);
+    const tickers = await apiTickers(page);
+    expect(tickers.filter((t) => t === "AAPL").length).toBe(1);
+  });
+
+  test("watchlist rows display dollar prices", async ({ page }) => {
+    await page.goto("/");
+    const rows = page.locator('[data-testid^="watchlist-row-"]');
+    await expect(rows.first()).toBeVisible();
+
+    await expect
+      .poll(async () => {
+        const texts = await rows.allInnerTexts();
+        return texts.some((t) => /\$[\d,.]+/.test(t));
+      }, { timeout: 10000 })
+      .toBeTruthy();
+  });
+
+  test("a price element flashes green or red after an SSE push", async ({ page }) => {
+    await page.goto("/");
+    const row = page.getByTestId("watchlist-row-AAPL");
+    await expect(row).toBeVisible();
+
+    const flash = row.locator('[class*="green"], [class*="red"]');
+    await expect(flash.first()).toBeAttached({ timeout: 10000 });
+  });
+
+  test("each watchlist row contains an SVG sparkline", async ({ page }) => {
+    await page.goto("/");
+    const rows = page.locator('[data-testid^="watchlist-row-"]');
+    await expect(rows.first()).toBeVisible();
+
+    const count = await rows.count();
+    expect(count).toBeGreaterThan(0);
+    for (let i = 0; i < count; i++) {
+      await expect(rows.nth(i).locator("svg").first()).toBeVisible();
+    }
+  });
+
+  test("header shows the FinAlly heading and a visible connection status", async ({ page }) => {
+    await page.goto("/");
+    const header = page.getByTestId("header");
+    await expect(header).toContainText("FinAlly");
+    await expect(page.getByTestId("connection-status")).toBeVisible();
+  });
+
+  test("sidebar landmark is visible", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByTestId("sidebar")).toBeVisible();
+  });
+
+  test("market overview shows ten tiles and a price changes within 5s", async ({ page }) => {
+    await page.goto("/");
+    const tiles = page.locator('[data-testid^="market-tile-"]');
+    await expect(tiles).toHaveCount(10);
+
+    const firstPrice = page.locator('[data-testid^="market-tile-"]').first();
+    const initial = await firstPrice.innerText();
+    await expect
+      .poll(async () => firstPrice.innerText(), { timeout: 5000 })
+      .not.toBe(initial);
+  });
+
+  test("clicking AAPL then MSFT switches the price chart label", async ({ page }) => {
+    await page.goto("/");
+    const chart = page.getByTestId("price-chart");
+
+    await page.getByTestId("market-tile-AAPL").click();
+    await expect(chart.getByText("AAPL", { exact: true })).toBeVisible();
+
+    await page.getByTestId("market-tile-MSFT").click();
+    await expect(chart.getByText("MSFT", { exact: true })).toBeVisible();
+    await expect(chart.getByText("AAPL", { exact: true })).toHaveCount(0);
   });
 });
