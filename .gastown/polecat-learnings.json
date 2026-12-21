@@ -41,13 +41,6 @@
     },
     {
       "stack": "python",
-      "rule": "QA lesson: {\"summary\":\"Stage 1: the required frontend page lacks interactive controls, so the screen validation fails",
-      "source": "qa_rework",
-      "hits": 1,
-      "updated_at": "2026-12-21T13:40:05Z"
-    },
-    {
-      "stack": "python",
       "rule": "QA lesson: {\"summary\":\"Stage 1 — spec compliance failed: the Compose build context points at the wrong directory",
       "source": "qa_rework",
       "hits": 1,
@@ -59,6 +52,13 @@
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-12-21T15:33:07Z"
+    },
+    {
+      "stack": "python",
+      "rule": "QA lesson: {\"summary\":\"Stage 1 — Spec compliance failed: the Massive provider cannot poll successfully in the locked environment",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-12-21T15:50:10Z"
     }
   ]
 }

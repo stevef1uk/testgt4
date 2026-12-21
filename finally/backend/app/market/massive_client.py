@@ -31,6 +31,7 @@ class MassiveProvider(MarketDataProvider):
         self._base_url = base_url
         self._task: asyncio.Task[None] | None = None
         self._running = False
+        self.last_error: str | None = None
 
     # -- provider interface -------------------------------------------------
     def add_ticker(self, ticker: str) -> None:
@@ -65,32 +66,43 @@ class MassiveProvider(MarketDataProvider):
             return
 
     def _get_session(self) -> Any:
+        """Return the injectable session or create the default httpx client.
+
+        ``httpx`` is a declared project dependency (see ``pyproject.toml`` and
+        ``uv.lock``); a missing transport is therefore a hard configuration
+        error and is reported instead of silently disabling polling.
+        """
         if self._session is not None:
             return self._session
         try:
-            import requests  # type: ignore
-
-            self._session = requests.Session()
-        except Exception:
-            self._session = None
+            import httpx  # type: ignore
+        except ImportError as exc:  # pragma: no cover - dependency is declared
+            raise RuntimeError(
+                "MassiveProvider requires the declared 'httpx' transport dependency"
+            ) from exc
+        self._session = httpx.Client(timeout=10.0)
         return self._session
 
     def poll_once(self) -> None:
-        """Poll once and write parsed prices into the cache. Never raises."""
+        """Poll once and write parsed prices into the cache.
+
+        Network/HTTP failures are recorded on ``last_error`` instead of killing
+        the polling loop; a missing transport dependency propagates.
+        """
         tickers = sorted(self._tickers)
         if not tickers:
             return
         session = self._get_session()
-        if session is None:
-            return
         url = f"{self._base_url}/quotes"
         params = {"tickers": ",".join(tickers), "apiKey": self._api_key}
         try:
             response = session.get(url, params=params, timeout=10)
             response.raise_for_status()
             payload = response.json()
-        except Exception:
+        except Exception as exc:
+            self.last_error = f"{type(exc).__name__}: {exc}"
             return
+        self.last_error = None
         self._parse_and_store(payload)
 
     def _parse_and_store(self, payload: Any) -> None:

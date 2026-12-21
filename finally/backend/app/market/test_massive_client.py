@@ -96,3 +96,26 @@ async def test_start_stop_polls_cache() -> None:
     assert quote is not None
     assert quote["price"] == 192.0
     assert session.calls >= 1
+
+
+def test_default_session_uses_declared_httpx_transport() -> None:
+    provider = MassiveProvider(PriceCache(), api_key="test")
+    session = provider._get_session()
+    assert session is not None
+    assert "httpx" in type(session).__module__
+    session.close()
+
+
+class _FailingSession:
+    def get(self, url, params=None, timeout=None):
+        raise RuntimeError("boom")
+
+
+def test_transport_error_is_recorded_not_silently_swallowed() -> None:
+    cache = PriceCache()
+    provider = MassiveProvider(cache, api_key="test", session=_FailingSession())
+    provider.add_ticker("AAPL")
+    provider.poll_once()
+    assert provider.last_error is not None
+    assert "boom" in provider.last_error
+    assert cache.get("AAPL") is None
