@@ -2,29 +2,46 @@
 
 import { useState } from "react";
 
-interface TradeFormState {
-  ticker: string;
-  quantity: string;
+type ConnectionStatus = "connecting" | "connected" | "error";
+
+interface HealthResponse {
+  status?: string;
 }
 
 export default function Home() {
   const [cash] = useState<string>("10,000");
-  const [status, setStatus] = useState<string>("connecting");
-  const [form, setForm] = useState<TradeFormState>({ ticker: "", quantity: "" });
-  const [message, setMessage] = useState<string>("");
+  const [status, setStatus] = useState<ConnectionStatus>("connecting");
+  const [detail, setDetail] = useState<string>("");
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    const qty = Number(form.quantity);
-    if (!form.ticker.trim() || !Number.isFinite(qty) || qty <= 0) {
-      setMessage("Enter a ticker and a positive quantity.");
-      return;
+  async function checkHealth(): Promise<void> {
+    setStatus("connecting");
+    setDetail("Contacting /api/health…");
+    try {
+      const response = await fetch("/api/health", {
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        setStatus("error");
+        setDetail(`Health check failed with HTTP ${response.status}.`);
+        return;
+      }
+      const payload = (await response.json()) as HealthResponse;
+      if (payload.status === "ok") {
+        setStatus("connected");
+        setDetail("Backend reported {\"status\": \"ok\"}.");
+      } else {
+        setStatus("error");
+        setDetail(`Unexpected health payload: ${JSON.stringify(payload)}`);
+      }
+    } catch (error) {
+      setStatus("error");
+      setDetail(
+        error instanceof Error
+          ? `Health check error: ${error.message}`
+          : "Health check error.",
+      );
     }
-    setMessage(`Queued ${qty} share(s) of ${form.ticker.toUpperCase()}.`);
-  }
-
-  function handleRefresh(): void {
-    setStatus(status === "connecting" ? "connected" : "connecting");
   }
 
   return (
@@ -41,39 +58,10 @@ export default function Home() {
         <p>
           <span aria-hidden="true">●</span> Market stream: {status}
         </p>
-        <button type="button" onClick={handleRefresh}>
-          Refresh stream status
+        <button type="button" onClick={checkHealth}>
+          Check backend health
         </button>
-      </section>
-      <section aria-label="Quick trade">
-        <form onSubmit={handleSubmit}>
-          <label>
-            Ticker
-            <input
-              type="text"
-              name="ticker"
-              value={form.ticker}
-              onChange={(e) =>
-                setForm({ ...form, ticker: e.target.value })
-              }
-              aria-label="Ticker symbol"
-            />
-          </label>
-          <label>
-            Quantity
-            <input
-              type="number"
-              name="quantity"
-              value={form.quantity}
-              onChange={(e) =>
-                setForm({ ...form, quantity: e.target.value })
-              }
-              min="1"
-            />
-          </label>
-          <button type="submit">Queue trade</button>
-        </form>
-        {message ? <p role="status">{message}</p> : null}
+        {detail ? <p role="status">{detail}</p> : null}
       </section>
     </main>
   );

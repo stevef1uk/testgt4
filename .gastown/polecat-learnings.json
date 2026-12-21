@@ -41,13 +41,6 @@
     },
     {
       "stack": "python",
-      "rule": "Test review lesson: FRONTEND_OUT_DIR set to a tmp_path containing index.html -\u003e GET / returns 200 and body contains the fixture content;...",
-      "source": "qa_rework",
-      "hits": 1,
-      "updated_at": "2026-12-21T12:17:57Z"
-    },
-    {
-      "stack": "python",
       "rule": "Test review lesson: LLM emitted repeated non-terminal outcome JSON — forcing implementation fail back to planning after consecutive no-...",
       "source": "qa_rework",
       "hits": 1,
@@ -59,6 +52,13 @@
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-12-21T13:26:14Z"
+    },
+    {
+      "stack": "python",
+      "rule": "QA lesson: {\"summary\":\"Stage 1 passed: the required verification completed, with 14 health tests passing and the frontend build succeeding",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-12-21T13:30:25Z"
     }
   ]
 }
