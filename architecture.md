@@ -412,6 +412,8 @@ Docker COPY inputs are limited to files that exist by the time they are needed. 
 
 Exposed port: `EXPOSE 8010`, published on the host as `-p 8010:8010`.
 
+Virtual environment: Stage 2 runs `uv sync --no-dev`, which installs the locked dependencies, including `uvicorn`, into the project virtual environment at `/app/backend/.venv`. The Dockerfile sets `ENV PATH="/app/backend/.venv/bin:${PATH}"` before `EXPOSE` and the ENTRYPOINT, so the bare `uvicorn` executable resolves at container start without a `uv run` wrapper. The launch command itself is unchanged.
+
 Server entrypoint: the Dockerfile uses `ENTRYPOINT ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8010"]` and no separate `CMD`, so the container runs the SPEC launch command `uvicorn app.main:app --host 0.0.0.0 --port 8010` verbatim.
 
 ```dockerfile
@@ -431,6 +433,7 @@ COPY finally/backend/pyproject.toml finally/backend/uv.lock ./
 COPY finally/backend/app ./app
 RUN uv sync --no-dev
 COPY --from=frontend-builder /build/finally/frontend/out /app/frontend/out
+ENV PATH="/app/backend/.venv/bin:${PATH}"
 EXPOSE 8010
 ENTRYPOINT ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8010"]
 ```
