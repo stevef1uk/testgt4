@@ -129,7 +129,7 @@ E2E harness files:
 | `finally/backend/app/portfolio/engine.py` | `def execute_trade(repo, cache, ticker, quantity, side) -> TradeResult` | SQL statements |
 | `finally/backend/app/portfolio/snapshots.py` | `def record_snapshot(repo, cache) -> float` | Trade logic |
 | `finally/backend/app/api/schemas.py` | Pydantic models: `TradeRequest`, `TradeResponse`, `PortfolioResponse`, `HistoryResponse`, `WatchlistItem`, `WatchlistAddRequest`, `ChatRequest`, `ChatResponse`, `HealthResponse` | Route handlers |
-| `finally/backend/app/llm/parser.py` | `def parse_llm_reply(raw: str) -> ParsedReply` | Network calls |
+| `finally/backend/app/llm/parser.py` | `def clean_reply(raw: str | None) -> str` (plain-text cleaner, validated); `def parse_structured_reply(raw: str | None) -> ParsedReply` (multi-key JSON extraction of `reply`, `response`, `message`, `content`, `action`, `error`, `suggestion` plus optional `trade` and `watchlist` actions; never returns raw JSON text) | Network calls, execution of trades |
 | `finally/backend/app/llm/client.py` | `async def call_llm(messages) -> str` (LiteLLM, direct HTTP fallback, mock) | Prompt text |
 
 ## HTTP + entrypoint integration
@@ -146,6 +146,8 @@ Canonical routes (verbatim from SPEC):
 | POST | `/api/watchlist` | Add a ticker: `{ticker}` |
 | DELETE | `/api/watchlist/{ticker}` | Remove a ticker |
 | POST | `/api/chat` | Send a message, receive complete JSON response (message + executed actions) |
+
+Chat response contract (`finally/backend/app/api/schemas.py`, `ChatResponse`): `{"reply": str, "actions": [{"type": "trade"|"watchlist", "ok": bool, "detail": str, "ticker": str, "side": str|null, "quantity": int|null}]}`. Request contract: `{"message": str}` with optional `history`.
 | GET | `/api/health` | Read-only health check (for Docker/deployment) |
 
 Entrypoint wiring (`finally/backend/app/main.py`, `def create_app(...) -> FastAPI`):
@@ -367,7 +369,7 @@ Routes `GET /api/watchlist`, `POST /api/watchlist`, `DELETE /api/watchlist/{tick
 Frontend `PortfolioSummary`, `TradingPanel`, `PositionsTable`, `PnlChart`, `PortfolioHeatmap` with the spec `data-testid` values. Backend trading-flow tests. Trade and portfolio page objects and specs.
 
 ### ai-trading-assistant
-`POST /api/chat` via `finally/backend/app/llm/chat_service.py` with live prices and portfolio context. LiteLLM via OpenRouter with direct HTTP fallback. Multi-key parser. Auto-executed trades show `✓ Trade Fill` badges. `LLM_MOCK=true` is deterministic.
+`POST /api/chat` via `finally/backend/app/llm/chat_service.py` with live prices and portfolio context. LiteLLM via OpenRouter with direct HTTP fallback. Multi-key parser. Auto-execution is required by SPEC sections 2 and 6: `chat_service.apply_actions` runs every `trade` returned by the LLM through `execute_trade` (no confirmation step) and applies watchlist add/remove actions through the repository. Validation failures (insufficient cash, overselling) are surfaced as clean error entries in `actions`. Executed trades show `✓ Trade Fill` badges in ChatAssistant. The route persists user and assistant messages with the executed `actions` JSON in `chat_messages`. `LLM_MOCK=true` is deterministic.
 
 ### application-polish
 Shared-file note: `finally/frontend/app/page.tsx` already exists from project-foundation; this phase replaces it with the composed page that mounts Header, Watchlist, MarketOverview, PriceChart, PortfolioSummary, PositionsTable, TradingPanel and ChatAssistant, with the remaining modules mounted per the frontend-ui spec.
