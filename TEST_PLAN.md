@@ -607,3 +607,95 @@ Scenarios:
 Assertions:
 - `npx playwright test --project=chromium` exits 0 with zero failed and zero skipped tests.
 - At least one test drives a real browser interaction and asserts the resulting DOM/API state change.
+
+### portfolio-visualisation-trading
+Requirement: TradingPanel quick-select buttons set quantity to 1, 5, 10, 50; clicking a watchlist ticker populates the trading ticker input.
+Level: ui
+Test file: finally/test/specs/trading.spec.ts
+Bead ID: fin-lct
+Phase: portfolio-visualisation-trading
+Scenarios:
+- Click quick-select `10` → quantity input reads `10`; repeat for `1`, `5`, `50`.
+- Click watchlist ticker `MSFT` → trading ticker input value becomes `MSFT`.
+Assertions:
+- Quantity input value equals the clicked quick-select amount after each click.
+- Trading ticker input value equals the clicked watchlist ticker.
+
+### portfolio-visualisation-trading
+Requirement: A successful trade shows an inline confirmation naming side, quantity and ticker; a rejected trade shows the server error and leaves the quantity input unchanged.
+Level: ui
+Test file: finally/test/specs/trading.spec.ts
+Bead ID: fin-lct
+Phase: portfolio-visualisation-trading
+Scenarios:
+- Buy 5 AAPL → inline status names BUY, 5 and AAPL.
+- Buy 999999 AAPL → inline error shown and quantity input still reads 999999.
+Assertions:
+- `trade-status` text contains `BUY`, `5`, `AAPL` after success.
+- `trade-status` shows the server error text after rejection; quantity input value unchanged.
+
+### portfolio-visualisation-trading
+Requirement: PositionsTable renders avg cost and current price with `$` and two decimals, one row per position, and zero data rows when empty.
+Level: ui
+Test file: finally/test/specs/portfolio.spec.ts
+Bead ID: fin-5zn
+Phase: portfolio-visualisation-trading
+Scenarios:
+- Fresh start: positions table has no data rows.
+- Buy 10 AAPL → one row showing AAPL, quantity 10, avg cost `$xxx.xx`.
+Assertions:
+- Row count is 0 on a fresh seed (no placeholder row).
+- Avg cost and current price text match `^\$\d[\d,]*\.\d{2}$`.
+
+### portfolio-visualisation-trading
+Requirement: PortfolioSummary shows total value, cash and unrealized P&L with a sign and green or red tint.
+Level: ui
+Test file: finally/test/specs/portfolio.spec.ts
+Bead ID: fin-ea7
+Phase: portfolio-visualisation-trading
+Scenarios:
+- Fresh start: total value `$10,000` and P&L zero with neutral tint.
+- After a buy at a price below current, P&L shows a `+` sign with green tint.
+Assertions:
+- `portfolio-total-value` text equals `$10,000.00` on fresh seed.
+- Positive unrealized P&L text starts with `+` and has green class; negative has red class.
+
+### portfolio-visualisation-trading
+Requirement: PnlChart has a non-empty state with one snapshot and a non-zero chart size with two or more snapshots.
+Level: ui
+Test file: finally/test/specs/portfolio.spec.ts
+Bead ID: fin-e4w
+Phase: portfolio-visualisation-trading
+Scenarios:
+- Fresh seed (one snapshot): chart container renders a canvas/SVG, not blank.
+- After two trades: chart bounding box width and height are greater than zero and plotted points exist.
+Assertions:
+- `pnl-chart` contains a canvas or svg element on a fresh seed.
+- `pnl-chart` boundingBox width > 0 and height > 0 after two trades.
+
+### portfolio-visualisation-trading
+Requirement: PortfolioHeatmap sizes rectangles proportional to market value, tints by P&L sign, and renders none with no positions.
+Level: ui
+Test file: finally/test/specs/portfolio.spec.ts
+Bead ID: fin-3qu
+Phase: portfolio-visualisation-trading
+Scenarios:
+- Fresh start: heatmap has zero rectangles.
+- Buy two tickers of different value → larger position rectangle has proportionally larger area.
+Assertions:
+- Rectangle count is 0 with no positions.
+- Area ratio of two rectangles is within 5% of the market value ratio.
+- Profit rectangles fill green; loss rectangles fill red.
+
+### portfolio-visualisation-trading
+Requirement: Backend trade rejection leaves quantity and cash unchanged, and each successful buy or sell adds one history snapshot.
+Level: integration
+Test file: finally/backend/tests/test_trading_flow.py
+Bead ID: fin-xvk
+Phase: portfolio-visualisation-trading
+Scenarios:
+- Buy with cost above cash returns 4xx; cash and positions unchanged.
+- Each successful trade adds one history snapshot.
+Assertions:
+- Status 4xx on rejection; response state reads back identical.
+- History count increases by one per trade.
