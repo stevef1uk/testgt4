@@ -6,7 +6,7 @@
 Requirement: GET /api/health returns {"status": "ok"}; GET / serves the Next.js static export at finally/frontend/out/index.html or returns a 503 diagnostic when it is missing, never a placeholder.
 Level: integration
 Test file: finally/backend/tests/test_health.py
-Bead ID: fin-lbx
+Bead ID: fin-ykj
 Phase: project-foundation
 Scenarios:
 - /api/health responds 200 with status ok
@@ -28,7 +28,7 @@ Assertions:
 Requirement: SQLite schema creates the six SPEC tables; lazy seed inserts user default with cash_balance 10000.0 and ten default watchlist tickers without duplicating rows on re-run; Dockerfile, docker-compose.yml, .env.example, start/stop scripts, next-env.d.ts, and db/.gitkeep exist with the SPEC-specified contents.
 Level: unit
 Test file: finally/backend/tests/test_schema.py
-Bead ID: fin-eg2
+Bead ID: pending
 Phase: project-foundation-support
 Scenarios:
 - schema.sql applies to an empty SQLite database via the sqlite3 module and creates all six SPEC tables
