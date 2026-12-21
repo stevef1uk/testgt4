@@ -41,13 +41,6 @@
     },
     {
       "stack": "python",
-      "rule": "QA lesson: Root cause: implementation artifacts deviate from the plan contract across six findings",
-      "source": "qa_rework",
-      "hits": 1,
-      "updated_at": "2026-12-21T13:35:43Z"
-    },
-    {
-      "stack": "python",
       "rule": "QA lesson: {\"summary\":\"Stage 1: the required frontend page lacks interactive controls, so the screen validation fails",
       "source": "qa_rework",
       "hits": 1,
@@ -59,6 +52,13 @@
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-12-21T15:26:52Z"
+    },
+    {
+      "stack": "python",
+      "rule": "QA lesson: {\"summary\":\"Stage 1 — Spec compliance passed for the inspected active-phase files, and the configured verification gate pass...",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-12-21T15:33:07Z"
     }
   ]
 }

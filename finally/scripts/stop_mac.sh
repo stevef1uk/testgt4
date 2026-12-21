@@ -22,10 +22,3 @@ if command -v docker >/dev/null 2>&1; then
   done
 fi
 
-# Also clean up any host process still listening on the app port.
-PORT="${BACKEND_PORT:-8010}"
-PIDS="$(lsof -ti "tcp:${PORT}" -sTCP:LISTEN 2>/dev/null || true)"
-
-if [[ -n "$PIDS" ]]; then
-  kill $PIDS 2>/dev/null || true
-fi
