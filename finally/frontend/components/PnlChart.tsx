@@ -90,7 +90,17 @@ export default function PnlChart({
           role="img"
           aria-label="Portfolio value over time"
         >
-          <path d={path} fill="none" stroke="currentColor" strokeWidth={2} />
+          {values.length === 1 ? (
+            <circle
+              data-testid="pnl-chart-point"
+              cx={width / 2}
+              cy={height / 2}
+              r={4}
+              fill="currentColor"
+            />
+          ) : (
+            <path d={path} fill="none" stroke="currentColor" strokeWidth={2} />
+          )}
         </svg>
       )}
     </section>

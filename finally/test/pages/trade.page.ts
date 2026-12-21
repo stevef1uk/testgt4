@@ -25,6 +25,11 @@ export class TradePage {
     await this.panel.waitFor();
   }
 
+  /** Returns the inline trade confirmation or error text (empty string when absent). */
+  async statusText(): Promise<string> {
+    return (await this.status.textContent()) ?? "";
+  }
+
   async buy(ticker: string, quantity: number): Promise<void> {
     await this.tickerInput.fill(ticker);
     await this.quantityInput.fill(String(quantity));

@@ -15,6 +15,23 @@ export interface PortfolioHeatmapProps {
   refreshIntervalMs?: number;
 }
 
+/**
+ * Proportional strip layout: each tile's width is its share of total weight
+ * and it spans the full height, so tile area is proportional to weight.
+ * No minimum clamp is applied, since a clamp would break proportionality.
+ */
+function stripLayout(rows: HeatmapPosition[]) {
+  const weights = rows.map((p) => Math.max(p.weight, 0));
+  const total = weights.reduce((s, w) => s + w, 0);
+  let acc = 0;
+  return rows.map((p, i) => {
+    const frac = total > 0 ? weights[i] / total : 1 / rows.length;
+    const cell = { p, left: acc * 100, width: frac * 100 };
+    acc += frac;
+    return cell;
+  });
+}
+
 function tileClass(pnl: number): string {
   if (pnl > 0) return "bg-emerald-600/60 text-emerald-50";
   if (pnl < 0) return "bg-red-600/60 text-red-50";
@@ -65,13 +82,13 @@ export default function PortfolioHeatmap({
           No positions to map.
         </p>
       ) : (
-        <div className="flex flex-wrap gap-2">
-          {rows.map((p) => (
+        <div data-testid="heatmap-treemap" className="relative h-40 w-full overflow-hidden rounded">
+          {stripLayout(rows).map(({ p, left, width }) => (
             <div
               key={p.ticker}
               data-testid={`heatmap-tile-${p.ticker}`}
-              className={`rounded px-3 py-2 text-xs font-semibold ${tileClass(p.unrealized_pnl)}`}
-              style={{ flexBasis: `${Math.max(p.weight * 100, 8)}%`, flexGrow: 1 }}
+              className={`absolute top-0 bottom-0 overflow-hidden whitespace-nowrap border border-slate-900 px-2 py-2 text-xs font-semibold ${tileClass(p.unrealized_pnl)}`}
+              style={{ left: `${left}%`, width: `${width}%` }}
             >
               <div>{p.ticker}</div>
               <div className="font-normal">{(p.weight * 100).toFixed(1)}%</div>

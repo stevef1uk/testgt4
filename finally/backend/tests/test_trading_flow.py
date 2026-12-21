@@ -99,3 +99,85 @@ def test_unaffordable_buy_is_rejected_and_cash_unchanged(client: TestClient) -> 
 
     assert res.status_code >= 400
     assert _portfolio(client)["cash_balance"] == before["cash_balance"]
+
+
+def _position(client: TestClient, ticker: str) -> dict | None:
+    for p in _portfolio(client)["positions"]:
+        if p["ticker"] == ticker:
+            return p
+    return None
+
+
+def _history_len(client: TestClient) -> int:
+    res = client.get("/api/portfolio/history")
+    assert res.status_code == 200
+    return len(res.json()["snapshots"])
+
+
+def test_buy_debits_exact_cost(client: TestClient) -> None:
+    before_cash = _portfolio(client)["cash_balance"]
+
+    assert _trade(client, "MSFT", 2, "buy").status_code == 200
+
+    after = _portfolio(client)
+    assert after["cash_balance"] == pytest.approx(before_cash - 2 * 200.0)
+    pos = _position(client, "MSFT")
+    assert pos is not None
+    assert pos["quantity"] == pytest.approx(2)
+    assert pos["avg_cost"] == pytest.approx(200.0)
+
+
+def test_repeat_buy_uses_weighted_average_cost(
+    client: TestClient, cache: PriceCache
+) -> None:
+    assert _trade(client, "AAPL", 1, "buy").status_code == 200
+    cache.update("AAPL", 150.0)
+
+    assert _trade(client, "AAPL", 1, "buy").status_code == 200
+
+    pos = _position(client, "AAPL")
+    assert pos is not None
+    assert pos["quantity"] == pytest.approx(2)
+    assert pos["avg_cost"] == pytest.approx(125.0)
+
+
+def test_partial_sell_credits_exact_proceeds_and_keeps_avg_cost(
+    client: TestClient,
+) -> None:
+    assert _trade(client, "MSFT", 2, "buy").status_code == 200
+    before_cash = _portfolio(client)["cash_balance"]
+
+    assert _trade(client, "MSFT", 1, "sell").status_code == 200
+
+    after = _portfolio(client)
+    assert after["cash_balance"] == pytest.approx(before_cash + 200.0)
+    pos = _position(client, "MSFT")
+    assert pos is not None
+    assert pos["quantity"] == pytest.approx(1)
+    assert pos["avg_cost"] == pytest.approx(200.0)
+
+
+def test_oversell_is_rejected_and_state_unchanged(client: TestClient) -> None:
+    assert _trade(client, "NFLX", 1, "buy").status_code == 200
+    before = _portfolio(client)
+
+    res = _trade(client, "NFLX", 2, "sell")
+
+    assert res.status_code == 400
+    assert "detail" in res.json()
+    after = _portfolio(client)
+    assert after["cash_balance"] == pytest.approx(before["cash_balance"])
+    pos = _position(client, "NFLX")
+    assert pos is not None
+    assert pos["quantity"] == pytest.approx(1)
+
+
+def test_each_successful_trade_appends_a_snapshot(client: TestClient) -> None:
+    start = _history_len(client)
+
+    assert _trade(client, "AAPL", 1, "buy").status_code == 200
+    after_buy = _history_len(client)
+    assert after_buy > start
+
+    assert _trade(client, "AAPL", 1, "sell").status_code == 200
+    assert _history_len(client) > after_buy

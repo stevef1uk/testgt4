@@ -24,6 +24,13 @@ const currency = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 2,
 });
 
+function formatPercentChange(avgCost: number, currentPrice: number): string {
+  if (!avgCost) return "0.00%";
+  const pct = ((currentPrice - avgCost) / avgCost) * 100;
+  const sign = pct > 0 ? "+" : pct < 0 ? "-" : "";
+  return `${sign}${Math.abs(pct).toFixed(2)}%`;
+}
+
 function formatSignedCurrency(value: number): string {
   const formatted = currency.format(Math.abs(value));
   if (value > 0) return `+${formatted}`;
@@ -83,6 +90,7 @@ export default function PositionsTable({
               <th className="text-right py-1">Avg Cost</th>
               <th className="text-right py-1">Price</th>
               <th className="text-right py-1">Unrealized P&amp;L</th>
+              <th className="text-right py-1">% Chg</th>
             </tr>
           </thead>
           <tbody>
@@ -101,6 +109,9 @@ export default function PositionsTable({
                   <td className="py-1 text-right">{currency.format(p.current_price)}</td>
                   <td className={`py-1 text-right font-semibold ${pnlClass}`}>
                     {formatSignedCurrency(p.unrealized_pnl)}
+                  </td>
+                  <td className={`py-1 text-right ${pnlClass}`} data-testid={`position-pct-${p.ticker}`}>
+                    {formatPercentChange(p.avg_cost, p.current_price)}
                   </td>
                 </tr>
               );

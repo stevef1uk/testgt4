@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 
 export type TradeSide = "buy" | "sell";
 
@@ -16,6 +16,11 @@ export default function TradingPanel({ defaultTicker = "", onTraded }: TradingPa
   const [quantity, setQuantity] = useState("1");
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Keep the ticker input in sync when a watchlist selection changes the default.
+  useEffect(() => {
+    if (defaultTicker) setTicker(defaultTicker);
+  }, [defaultTicker]);
 
   async function submit(side: TradeSide, e: FormEvent) {
     e.preventDefault();
@@ -76,6 +81,19 @@ export default function TradingPanel({ defaultTicker = "", onTraded }: TradingPa
           onChange={(e) => setQuantity(e.target.value)}
         />
       </label>
+      <div className="flex gap-1" data-testid="trade-quick-select">
+        {[1, 5, 10, 50].map((q) => (
+          <button
+            key={q}
+            type="button"
+            data-testid={`trade-qty-${q}`}
+            onClick={() => setQuantity(String(q))}
+            className="flex-1 rounded border border-slate-700 bg-slate-950 hover:bg-slate-800 px-2 py-1 text-xs text-slate-200"
+          >
+            {q}
+          </button>
+        ))}
+      </div>
       <div className="flex gap-2">
         <button
           type="button"
