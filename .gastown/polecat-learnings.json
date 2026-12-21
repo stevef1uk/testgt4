@@ -41,13 +41,6 @@
     },
     {
       "stack": "python",
-      "rule": "QA lesson: {\"summary\":\"Stage 1 — Spec compliance defects: required trading controls, portfolio visualizations, and acceptance coverage...",
-      "source": "qa_rework",
-      "hits": 1,
-      "updated_at": "2026-12-21T16:58:00Z"
-    },
-    {
-      "stack": "python",
       "rule": "QA lesson: {\"summary\":\"Stage 1: browser verification failed",
       "source": "qa_rework",
       "hits": 1,
@@ -59,6 +52,14 @@
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-12-21T17:20:20Z"
+    },
+    {
+      "stack": "python",
+      "rule": "Avoid in test_llm.py: E AttributeError: 'str' object has no attribute 'get'",
+      "source": "verify_fix",
+      "bead_path": "finally/backend/tests/test_llm.py",
+      "hits": 1,
+      "updated_at": "2026-12-21T17:37:10Z"
     }
   ]
 }

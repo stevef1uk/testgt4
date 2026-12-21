@@ -1,9 +1,8 @@
 """Prompt builder for the FinAlly chat assistant.
 
-Prompt text lives here (not in client.py). Live watchlist prices and the
-current portfolio state are injected into the system message; recent chat
-history is appended as prior turns. Inputs are plain values so this module
-does not depend on the price cache or portfolio repository.
+Live watchlist prices and the current portfolio state are injected into the
+system message; recent chat history is appended as prior turns, followed by
+the user's message last.
 """
 from __future__ import annotations
 
@@ -17,12 +16,14 @@ SYSTEM_FRAME = (
     "request are executed automatically. Reply in plain natural language."
 )
 
+SYSTEM_PROMPT = SYSTEM_FRAME
 
-def format_watchlist_prices(prices: Sequence[tuple[str, float]]) -> str:
+
+def format_watchlist_prices(prices: Mapping[str, float]) -> str:
     """Render watchlist entries as e.g. 'AAPL ($190.50), MSFT ($410.00)'."""
     if not prices:
         return "(watchlist is empty)"
-    return ", ".join(f"{ticker} (${price:,.2f})" for ticker, price in prices)
+    return ", ".join(f"{ticker} (${price:,.2f})" for ticker, price in prices.items())
 
 
 def format_portfolio(portfolio: Mapping[str, Any]) -> str:
@@ -35,8 +36,10 @@ def format_portfolio(portfolio: Mapping[str, Any]) -> str:
         lines.append("Positions:")
         for pos in positions:
             lines.append(
-                f"- {pos['ticker']}: {pos['quantity']} shares @ "
-                f"avg ${float(pos['avg_cost']):,.2f}"
+                f"  {pos.get('ticker')}: qty {pos.get('quantity')}, "
+                f"avg cost ${float(pos.get('avg_cost', 0.0)):,.2f}, "
+                f"price ${float(pos.get('current_price', 0.0)):,.2f}, "
+                f"unrealized P&L ${float(pos.get('unrealized_pnl', 0.0)):,.2f}"
             )
     else:
         lines.append("Positions: none")
@@ -44,27 +47,25 @@ def format_portfolio(portfolio: Mapping[str, Any]) -> str:
 
 
 def build_system_message(
-    prices: Sequence[tuple[str, float]],
-    portfolio: Mapping[str, Any],
+    watchlist_prices: Mapping[str, float], portfolio: Mapping[str, Any]
 ) -> dict[str, str]:
-    """Build the system message with live prices and portfolio state."""
     content = (
         f"{SYSTEM_FRAME}\n\n"
-        f"Watchlist prices: {format_watchlist_prices(prices)}\n\n"
+        f"Watchlist prices: {format_watchlist_prices(watchlist_prices)}\n\n"
         f"Portfolio:\n{format_portfolio(portfolio)}"
     )
     return {"role": "system", "content": content}
 
 
 def build_messages(
-    prices: Sequence[tuple[str, float]],
-    portfolio: Mapping[str, Any],
-    history: Sequence[Mapping[str, str]],
+    history: Sequence[Mapping[str, Any]],
     user_message: str,
-) -> list[dict[str, str]]:
-    """Assemble system message, recent history, and the new user message."""
-    messages = [build_system_message(prices, portfolio)]
-    for turn in history:
-        messages.append({"role": turn["role"], "content": turn["content"]})
+    watchlist_prices: Mapping[str, float],
+    portfolio: Mapping[str, Any],
+) -> list[dict]:
+    """Return the full message list: system prompt, history in order, then the user message."""
+    messages: list[dict] = [build_system_message(watchlist_prices, portfolio)]
+    for item in history:
+        messages.append({"role": item.get("role", "user"), "content": item.get("content", "")})
     messages.append({"role": "user", "content": user_message})
     return messages
