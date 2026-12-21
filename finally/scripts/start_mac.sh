@@ -1,53 +1,59 @@
 #!/usr/bin/env bash
+# FinAlly start script for macOS/Linux.
+# Idempotent: builds the frontend export and Docker image if needed, then runs
+# the SPEC `docker run` command, forwarding caller-exported env overrides.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-# Preserve any existing environment variables exported by the user in their shell
+# Preserve non-empty variables exported by the caller so `.env` never
+# overwrites them (environment precedence rule). `-e` forwarding below makes
+# these overrides win inside the container too.
 USER_OPENROUTER_KEY="${OPENROUTER_API_KEY:-}"
-USER_LLM_MOCK="${LLM_MOCK:-}"
 USER_MASSIVE_KEY="${MASSIVE_API_KEY:-}"
+USER_LLM_MOCK="${LLM_MOCK:-}"
 
-if [[ -f .env ]]; then
-  set -a
-  # shellcheck disable=SC1091
-  source .env
-  set +a
-fi
-
-# Restore user's exported variables if set
-if [[ -n "$USER_OPENROUTER_KEY" ]]; then
-  export OPENROUTER_API_KEY="$USER_OPENROUTER_KEY" # allow-secret: env var pass-through, no literal secret value
-fi
-if [[ -n "$USER_MASSIVE_KEY" ]]; then
-  export MASSIVE_API_KEY="$USER_MASSIVE_KEY" # allow-secret: env var pass-through, no literal secret value
-fi
-
-# If a real OPENROUTER_API_KEY is present and user didn't explicitly force mock mode, default to live LLM
-if [[ -n "${OPENROUTER_API_KEY:-}" && "${OPENROUTER_API_KEY}" != "your-openrouter-api-key-here" ]]; then
-  if [[ -n "$USER_LLM_MOCK" ]]; then
-    export LLM_MOCK="$USER_LLM_MOCK"
+if [[ ! -f .env ]]; then
+  if [[ -f .env.example ]]; then
+    cp .env.example .env
+    echo "Created .env from .env.example"
   else
-    export LLM_MOCK=false
+    echo "Missing .env (and .env.example); cannot start." >&2
+    exit 1
   fi
 fi
 
-# Ensure frontend static export is built if missing
+# Build the frontend static export when index.html is missing.
 if [[ ! -f "frontend/out/index.html" ]]; then
   echo "Building frontend static export (next build)..."
-  (cd frontend && npm run build)
+  (cd frontend && npm install --ignore-scripts && npm run build)
 fi
 
-# Prefer backend virtualenv python if available
-PYTHON="python3"
-if [[ -f "backend/.venv/bin/python3" ]]; then
-  PYTHON="backend/.venv/bin/python3"
-elif [[ -n "${VIRTUAL_ENV:-}" && -f "${VIRTUAL_ENV}/bin/python3" ]]; then
-  PYTHON="${VIRTUAL_ENV}/bin/python3"
+# Build the image if it does not yet exist.
+if ! docker image inspect finally >/dev/null 2>&1; then
+  echo "Building Docker image 'finally'..."
+  docker build -f Dockerfile .. >/dev/null
 fi
 
-exec "$PYTHON" -m uvicorn app.main:app \
-  --app-dir "$ROOT/backend" \
-  --host "${BACKEND_HOST:-127.0.0.1}" \
-  --port "${BACKEND_PORT:-8010}"
+# Forward caller-exported (non-empty) variables via -e overrides.
+DOCKER_ENV_ARGS=()
+if [[ -n "$USER_OPENROUTER_KEY" ]]; then
+  DOCKER_ENV_ARGS+=(-e "OPENROUTER_API_KEY=${USER_OPENROUTER_KEY}")
+fi
+if [[ -n "$USER_MASSIVE_KEY" ]]; then
+  DOCKER_ENV_ARGS+=(-e "MASSIVE_API_KEY=${USER_MASSIVE_KEY}")
+fi
+if [[ -n "$USER_LLM_MOCK" ]]; then
+  DOCKER_ENV_ARGS+=(-e "LLM_MOCK=${USER_LLM_MOCK}")
+fi
+
+# SPEC run command (with any -e overrides injected before the image name).
+docker run -d \
+  -v finally-data:/app/db \
+  -p 8010:8010 \
+  --env-file .env \
+  "${DOCKER_ENV_ARGS[@]}" \
+  finally
+
+echo "FinAlly is starting at http://localhost:8010"
