@@ -1,0 +1,328 @@
+# Test Plan — FinAlly (fin)
+
+## Requirements → tests
+
+### project-foundation
+
+Requirement: `GET /api/health` on the app built by `create_app(...)` returns 200 with JSON body exactly `{"status": "ok"}` (SPEC canonical routes; architecture "Requirements / project-foundation").
+Level: integration
+Test file: finally/backend/tests/test_health.py
+Bead ID: fin-lbx
+Phase: project-foundation
+Scenarios:
+- `create_app()` returns a `fastapi.FastAPI` instance and registers `/api/health`.
+- `GET /api/health` through `TestClient` responds 200 with decoded JSON equal to `{"status": "ok"}` (no extra keys).
+- Health route is registered from the `APIRouter` in `finally/backend/app/api/__init__.py`, not declared inline in `main.py`.
+Assertions:
+- `isinstance(create_app(), FastAPI)` and `/api/health` present in the app route paths.
+- `response.status_code == 200` and `response.json() == {"status": "ok"}`.
+- No test is always-pass (no `assert True`, no import-only checks).
+
+
+### project-foundation
+Requirement: `GET /` serves the exported `finally/frontend/out/index.html` when present and returns 503 with a diagnostic body when the export is missing — never a placeholder page.
+Level: integration
+Test file: finally/backend/tests/test_health.py
+Bead ID: fin-lbx
+Phase: project-foundation
+Scenarios:
+- `FRONTEND_OUT_DIR` points at a missing directory: `GET /` returns 503.
+- `FRONTEND_OUT_DIR` points at a directory containing `index.html`: `GET /` returns 200 with the file's content.
+- Response never contains placeholder/"coming soon" text.
+Assertions:
+- `response.status_code == 503` when `index.html` is absent, and body is a non-empty diagnostic string.
+- `response.status_code == 200` and body contains the exported HTML when present.
+
+### project-foundation-support
+
+Requirement: `finally/backend/app/db/schema.sql` defines six tables (`users_profile`, `watchlist`, `positions`, `trades`, `portfolio_snapshots`, `chat_messages`) each with `user_id` default `"default"` where applicable; `seed.py` seeds user `default` with cash `10000.0` and the ten watchlist tickers.
+Level: unit
+Test file: finally/backend/tests/test_schema.py
+Bead ID: pending
+Phase: project-foundation-support
+Scenarios:
+- Running the schema against a temp SQLite file creates all six tables.
+- `seed.py` inserts the default user with `cash_balance == 10000.0` and exactly ten watchlist rows (AAPL, GOOGL, MSFT, AMZN, TSLA, NVDA, META, JPM, V, NFLX).
+- Seeding is idempotent (re-running does not duplicate rows; UNIQUE(user_id, ticker) holds).
+Assertions:
+- Table-name set from `sqlite_master` includes all six tables.
+- Cash balance equals 10000.0 and watchlist ticker set equals the ten seeded tickers.
+- Second seed call leaves row counts unchanged.
+
+### core-market-infrastructure
+
+Requirement: `MarketDataProvider` abstract interface, GBM `SimulatorProvider`, `MassiveProvider` REST parsing, shared `PriceCache`, background poller, and `GET /api/stream/prices` emitting both named `event: price` and unnamed `data:` frames.
+Level: unit
+Test file: finally/backend/tests/test_market.py
+Bead ID: pending
+Phase: core-market-infrastructure
+Scenarios:
+- `SimulatorProvider` and `MassiveProvider` both subclass `MarketDataProvider` and implement `start`/`stop`/`add_ticker`/`remove_ticker`; base class cannot be instantiated directly.
+- Simulator GBM produces positive prices starting from realistic seeds and updates on tick.
+- Massive REST response parsing yields the shared quote format (price, previous_price, change, change_percent, direction).
+- `PriceCache.update`/`get`/`all` store latest price, previous price, change, direction.
+- `price_event_stream(cache)` yields both an `event: price` frame and a plain `data: {...}` frame whose JSON carries ticker/price/change/direction/timestamp.
+Assertions:
+- Abstract base raises `TypeError`; both providers are instances of it.
+- Simulated prices are > 0 and change between ticks; `direction` is one of `up`/`down`/`flat`.
+- Stream output contains `event: price` and decodes to a payload with the required keys.
+
+### database-portfolio-engine
+
+Requirement: Market-order trade engine with zero fees, weighted average cost, and no short selling; invalid trades return 4xx and leave state unchanged; snapshots recorded after each trade.
+Level: unit
+Test file: finally/backend/tests/test_portfolio.py
+Bead ID: pending
+Phase: database-portfolio-engine
+Scenarios:
+- Buy 10 AAPL at $100: cash decreases by 1000, position quantity 10, `avg_cost == 100`.
+- Second buy at a different price updates weighted `avg_cost` correctly.
+- Sell reduces quantity and increases cash; selling the full position removes the row.
+- Buy exceeding cash is rejected with 4xx and leaves cash/positions unchanged.
+- Sell exceeding owned quantity is rejected with 4xx and leaves position unchanged (no short selling).
+- Non-positive quantity and unknown/unpriced ticker are rejected.
+- Selling at a loss yields the expected realized P&L effect on cash/total value.
+Assertions:
+- Repo state (cash, position rows, trades rows) matches the computed expected values.
+- `record_snapshot` writes a `portfolio_snapshots` row with `total_value == cash + sum(qty * price)`.
+- Rejected trades raise/return a 4xx error and perform no DB mutation.
+
+
+### database-portfolio-engine
+Requirement: Routes `GET /api/portfolio`, `POST /api/portfolio/trade`, `GET /api/portfolio/history` wired through `routes_portfolio.py` and the Pydantic models in `schemas.py`.
+Level: integration
+Test file: finally/backend/tests/test_portfolio_api.py
+Bead ID: pending
+Phase: database-portfolio-engine
+Scenarios:
+- `GET /api/portfolio` returns cash balance, total value, unrealized P&L, and positions list with ticker/quantity/avg_cost/current_price/unrealized_pnl.
+- `POST /api/portfolio/trade` with `{ticker, quantity, side}` executes and returns the fill; subsequent `GET /api/portfolio` reflects it.
+- Invalid side or non-positive quantity returns 422/4xx; insufficient cash and overselling return 4xx without mutating state.
+- `GET /api/portfolio/history` returns timestamped `total_value` snapshots (at least one per trade).
+Assertions:
+- Response status codes and decoded JSON field names/types match `schemas.py` models.
+- Portfolio values after a trade equal the pre-trade values plus the expected delta.
+- Error responses are 4xx and portfolio state is unchanged.
+
+### watchlist-market-ui
+
+Requirement: Routes `GET /api/watchlist`, `POST /api/watchlist`, `DELETE /api/watchlist/{ticker}` with duplicate adds handled without duplicate rows.
+Level: integration
+Test file: finally/backend/tests/test_watchlist_api.py
+Bead ID: pending
+Phase: watchlist-market-ui
+Scenarios:
+- `GET /api/watchlist` returns the seeded ten tickers with latest prices, previous price, change and change percent.
+- `POST /api/watchlist` adds a new ticker and it appears in the subsequent GET.
+- Duplicate `POST /api/watchlist` for an existing ticker is rejected or handled cleanly with no duplicate row.
+- `DELETE /api/watchlist/{ticker}` removes the ticker; a follow-up GET no longer lists it.
+Assertions:
+- Status codes and response shapes match the watchlist models.
+- Watchlist row count is ten after seed, eleven after add, nine after remove, and unchanged after a duplicate add.
+
+
+### watchlist-market-ui
+Requirement: Frontend `Watchlist`, `MarketOverview`, `Header`, `Sidebar`, `PriceChart` render live ticker rows with `$` prices, flash animation, sparklines, add/remove controls, and clicking a ticker selects the chart.
+Level: ui
+Test file: finally/test/specs/watchlist.spec.ts
+Bead ID: pending
+Phase: watchlist-market-ui
+Scenarios:
+- Type `PYPL` into the add-ticker control and submit → `PYPL` row appears.
+- Remove `AAPL` → `AAPL` disappears and nine rows remain.
+- Re-adding `AAPL` shows an error or prevents a duplicate.
+- After an SSE push, a price element briefly receives a green/red flash class.
+- Each ticker row contains an SVG/canvas sparkline.
+Assertions:
+- Ticker text visible/hidden state matches the performed action in the real browser DOM.
+- At least one price matches `$[\d,.]+`.
+- Flash class observed on the updated price and a sparkline element exists per row.
+
+### portfolio-visualisation-trading
+
+Requirement: Manual trade flow end to end: buy/sell update cash, positions, total value and record snapshots; insufficient cash and overselling rejected.
+Level: integration
+Test file: finally/backend/tests/test_trading_flow.py
+Bead ID: pending
+Phase: portfolio-visualisation-trading
+Scenarios:
+- Buy 10 AAPL then sell 5 → position quantity 5, cash equals the expected net, portfolio value updated.
+- Buy with cost above cash → 4xx error, cash and positions unchanged.
+- Sell more than owned → 4xx error, position unchanged.
+- Two trades recorded → `/api/portfolio/history` returns at least two snapshots.
+Assertions:
+- Cash/quantity arithmetic on each response equals the expected values.
+- Error responses are 4xx and state reads back unchanged.
+- History snapshot count increases with trades; each entry carries `total_value` and a timestamp.
+
+
+### portfolio-visualisation-trading
+Requirement: `PortfolioSummary`, `TradingPanel`, `PositionsTable`, `PnlChart`, `PortfolioHeatmap` render with the spec `data-testid` values and the browser trade workflow works.
+Level: ui
+Test file: finally/test/specs/trading.spec.ts
+Bead ID: pending
+Phase: portfolio-visualisation-trading
+Scenarios:
+- Buy 10 `AAPL` through the trading panel → cash decreases by `10 × price` and the position row shows quantity 10.
+- Sell 5 `AAPL` → cash increases and position quantity drops to 5.
+- Buy 999999 → inline error shown and cash unchanged.
+- Sell 999999 → inline error shown and position unchanged.
+Assertions:
+- `getByTestId('cash-balance')` text changes by the expected amount; `positions-table` row shows the expected quantity.
+- Error message text is visible and displayed cash/quantity are unchanged.
+
+
+### portfolio-visualisation-trading
+Requirement: Portfolio visualisations — PositionsTable, PortfolioHeatmap, PnlChart and PortfolioSummary — render spec `data-testid` elements sized/colored by P&L from live portfolio data.
+Level: ui
+Test file: finally/test/specs/portfolio.spec.ts
+Bead ID: pending
+Phase: portfolio-visualisation-trading
+Scenarios:
+- Positions table shows ticker, quantity, avg cost after a buy.
+- `portfolio-heatmap` renders treemap rectangles tinted green for profit / red for loss.
+- `pnl-chart` renders canvas/SVG with data points from `/api/portfolio/history`.
+- Fresh start shows `$10,000` total value and no position rows.
+Assertions:
+- `getByTestId('portfolio-heatmap')` contains SVG/canvas rectangle elements with green/red fill.
+- `getByTestId('pnl-chart')` contains a chart element with plotted data.
+- `getByTestId('portfolio-summary')` shows total equity, cash and unrealized P&L.
+
+### ai-trading-assistant
+
+Requirement: `POST /api/chat` injects live prices/portfolio context, returns clean natural-language text, parses multi-key structured output, auto-executes valid trades and watchlist changes, surfaces validation errors, and is deterministic under `LLM_MOCK=true`.
+Level: integration
+Test file: finally/backend/tests/test_llm.py
+Bead ID: pending
+Phase: ai-trading-assistant
+Scenarios:
+- With `LLM_MOCK=true`, `POST /api/chat` returns a deterministic non-empty `message` and never a raw `{...}` JSON string.
+- Prompt context includes live watchlist prices and current portfolio state.
+- Parser extracts reply from `reply`, `response`, `message`, `content`, `action`, `error`, `suggestion` keys.
+- A trade in the LLM output auto-executes through the portfolio engine and is reported as a human-readable confirmation.
+- Malformed LLM output is handled without a 500; a failing trade (insufficient cash/oversell) surfaces the validation error.
+Assertions:
+- Response JSON contains `message` plus an `actions`/fills list; no raw JSON braces in `message`.
+- Portfolio/cash state changes only for valid auto-executed trades; invalid ones leave state unchanged.
+- Two identical mock calls return identical structure.
+
+
+### ai-trading-assistant
+Requirement: `ChatAssistant.tsx` sanitizes/unwraps stringified JSON so raw `{...}` never renders, and shows the thinking indicator while pending.
+Level: unit
+Test file: finally/frontend/components/ChatAssistant.test.tsx
+Bead ID: pending
+Phase: ai-trading-assistant
+Scenarios:
+- Rendering an assistant message containing stringified JSON shows the natural-language reply only.
+- While a request is pending, the `Copilot is thinking...` indicator is rendered.
+- A `✓ Trade Fill: SIDE QTY TICKER` badge is rendered for an executed action.
+Assertions:
+- No rendered bubble text matches `^\s*[\{\[].*[\}\]]\s*$`.
+- Loading indicator present before resolution and removed after.
+- Badge text matches `✓ Trade Fill`.
+
+### application-polish
+
+Requirement: `page.tsx` mounts all eight core components simultaneously and the complete chat, SSE, navigation and happy-path journeys work against the live app.
+Level: ui
+Test file: finally/test/specs/mvp.spec.ts
+Bead ID: pending
+Phase: application-polish
+Scenarios:
+- Load → ten tickers visible → buy 5 AAPL → verify position → sell 3 AAPL → verify cash → add PYPL → remove NFLX → chat "What's my portfolio?" → verify reply → verify heatmap.
+Assertions:
+- Each step's resulting DOM state (cash, position row, watchlist rows, chat reply, heatmap element) is asserted against real content, not HTTP 200 alone.
+
+
+### application-polish
+Requirement: AI chat panel behaviour (send, response, trade/watchlist execution via chat, mock determinism, loading spinner) and SSE streaming/reconnection plus ticker-selection navigation.
+Level: ui
+Test file: finally/test/specs/chat.spec.ts
+Bead ID: pending
+Phase: application-polish
+Scenarios:
+- Type "What's my portfolio value?" and send → user message shown, input cleared, non-empty assistant reply (never raw JSON).
+- "Buy 5 AAPL" → confirmation + `✓ Trade Fill: BUY 5 AAPL` badge and portfolio updated.
+- "Add TSLA to watchlist" → confirmed and TSLA present in watchlist.
+- `Copilot is thinking...` visible while pending; Enter key and Send button both submit; thread auto-scrolls.
+Assertions:
+- Chat bubbles contain real text; assistant text does not start with `{`.
+- Trade badge present and cash/position reflect the executed trade.
+
+
+### application-polish
+Requirement: SSE streaming over `GET /api/stream/prices` updates ticker prices within seconds, reconnects automatically after disconnect, and reflects connection state in the header indicator.
+Level: ui
+Test file: finally/test/specs/sse.spec.ts
+Bead ID: pending
+Phase: application-polish
+Scenarios:
+- `EventSource` connects and `connection-status` turns green.
+- Within 5s at least one ticker price changes; within 10s at least three tickers change.
+- After a server restart, SSE reconnects automatically and status returns green.
+Assertions:
+- `connection-status` has the connected state class/dot when streaming.
+- Displayed price text differs from the previously captured value within the timeout window.
+
+
+### application-polish
+Requirement: Clicking a ticker selects it for the price chart and trading panel input and highlights the active row.
+Level: ui
+Test file: finally/test/specs/navigation.spec.ts
+Bead ID: pending
+Phase: application-polish
+Scenarios:
+- Click `AAPL` → price chart displays `AAPL`.
+- Click `AAPL` then `MSFT` → chart switches to `MSFT`.
+- Selected ticker row receives an active visual indicator and populates the trading ticker input.
+Assertions:
+- Chart container (`/price chart/i`) text/label matches the selected ticker.
+- Active row has the active class/aria state; trading panel ticker input value equals the selection.
+
+### testing-release
+
+Requirement: Full API integration coverage — status codes, response shapes, error handling across every canonical route.
+Level: integration
+Test file: finally/backend/tests/test_api.py
+Bead ID: pending
+Phase: testing-release
+Scenarios:
+- All nine canonical routes exist with the exact verbs/paths in the SPEC table (no aliases or extra routes).
+- Responses conform to the `schemas.py` models; invalid payloads and business-rule violations return 4xx with explanatory messages.
+- `GET /` returns the exported dashboard or 503 diagnostic when missing.
+Assertions:
+- Route table introspection matches the canonical path set verbatim.
+- Status codes and decoded JSON keys/types match the schemas.
+- 4xx responses carry a non-empty error message and do not mutate state.
+
+
+### testing-release
+Requirement: Dashboard content/responsive composition and full Chromium golden path with zero failures, zero skips, and zero console/asset 404 errors.
+Level: ui
+Test file: finally/test/specs/dashboard.spec.ts
+Bead ID: pending
+Phase: testing-release
+Scenarios:
+- Fresh load shows `FinAlly`, `$10,000`, page title containing `FinAlly`, and all ten default tickers.
+- Prices carry a `$` prefix; `connection-status` is visible; body background is dark (`#0d1117`/`#1a1a2e` range).
+- Simultaneous composition: `FinAlly` heading, `connection-status`, `cash-balance`, Watchlist, Market overview, price chart, `portfolio-summary`, `positions-table`, `trading-panel`, Chat assistant.
+- Cash balance changes after a trade.
+Assertions:
+- All listed elements visible with real text content in the DOM.
+- Computed body background color matches the dark theme palette.
+- No console errors and no 404s for `/_next/static/*` during the run.
+
+
+### testing-release
+Requirement: Root smoke and end-to-end user journeys execute through the real browser against the running app with zero failures and zero skips.
+Level: ui
+Test file: finally/test/e2e.spec.ts
+Bead ID: pending
+Phase: testing-release
+Scenarios:
+- Root smoke: app boots, dashboard renders, API helpers confirm portfolio and watchlist state.
+- End-to-end user journey with real clicks/typing asserting resulting DOM/API state changes.
+Assertions:
+- `npx playwright test --project=chromium` exits 0 with zero failed and zero skipped tests.
+- At least one test drives a real browser interaction and asserts the resulting DOM/API state change.
