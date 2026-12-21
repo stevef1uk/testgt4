@@ -34,13 +34,6 @@
     },
     {
       "stack": "python",
-      "rule": "QA lesson: {\"summary\":\"Stage 1: E2E gate cannot pass — app container fails to start and SSE route is missing",
-      "source": "qa_rework",
-      "hits": 1,
-      "updated_at": "2026-11-27T05:32:26Z"
-    },
-    {
-      "stack": "python",
       "rule": "QA lesson: Root cause: Playwright runner (v1.62.1) errors on top‑level test.describe in finally/test/e2e.spec.ts, and the project's pac...",
       "source": "qa_rework",
       "hits": 1,
@@ -60,6 +53,13 @@
       "bead_path": "finally/backend/app/main.py",
       "hits": 1,
       "updated_at": "2026-12-21T12:14:12Z"
+    },
+    {
+      "stack": "python",
+      "rule": "Test review lesson: FRONTEND_OUT_DIR set to a tmp_path containing index.html -\u003e GET / returns 200 and body contains the fixture content;...",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-12-21T12:17:57Z"
     }
   ]
 }
