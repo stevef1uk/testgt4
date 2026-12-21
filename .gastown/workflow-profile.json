@@ -1,101 +1,103 @@
 {
   "version": 1,
-  "generated_at": "2026-12-21T08:30:09Z",
+  "generated_at": "2026-12-21T08:32:50Z",
   "source": "deterministic",
   "confidence": "high",
   "validation": {
     "layout_root": "finally",
     "bead_title_contains": "Implement finally/",
     "unittest_module": "",
-    "qa_verify_command": "cd finally && pytest",
-    "test_runner": "npm",
+    "qa_verify_command": "test -f finally/planning/PLAN.md && test -f finally/test/playwright.config.ts && test -f finally/test/docker-compose.test.yml && test -f finally/test/pages/dashboard.page.ts && test -f finally/test/fixtures/base.ts && test -f finally/test/api/helpers.ts && test -f finally/backend/tests/test_api.py && test -f finally/test/e2e.spec.ts && test -f finally/test/specs/dashboard.spec.ts && test -f finally/Dockerfile && test -f finally/.env && (cd finally/backend && uv run pytest -q) && (cd finally/test && npm install --ignore-scripts && npx playwright test --project=chromium)",
+    "test_runner": "pytest",
     "required_files": [
-      "finally/backend/pyproject.toml",
-      "finally/backend/app/main.py",
-      "finally/backend/app/api/__init__.py",
-      "finally/backend/tests/test_health.py",
-      "finally/frontend/package.json",
-      "finally/frontend/tsconfig.json",
-      "finally/frontend/next.config.js",
-      "finally/frontend/app/layout.tsx",
-      "finally/frontend/app/page.tsx",
-      "finally/frontend/app/globals.css",
-      "finally/backend/app/db/schema.sql",
-      "finally/backend/app/db/seed.py",
-      "finally/backend/tests/test_schema.py",
-      "finally/frontend/next-env.d.ts",
-      "finally/.env.example",
+      "finally/planning/PLAN.md",
       "finally/scripts/start_mac.sh",
       "finally/scripts/stop_mac.sh",
+      "finally/scripts/start_windows.ps1",
+      "finally/scripts/stop_windows.ps1",
+      "finally/test/e2e.spec.ts",
+      "finally/test/docker-compose.test.yml",
+      "finally/test/playwright.config.ts",
       "finally/db/.gitkeep",
-      "finally/backend/app/market/__init__.py",
+      "finally/Dockerfile",
+      "finally/docker-compose.yml",
+      "finally/.env",
+      "finally/.env.example",
+      "finally/.gitignore",
+      "finally/backend/app/main.py",
+      "finally/backend/app/api/__init__.py",
+      "finally/backend/app/api/schemas.py",
+      "finally/frontend/app/page.tsx",
+      "finally/backend/pyproject.toml",
+      "finally/backend/uv.lock",
+      "finally/backend/app/api/routes_portfolio.py",
+      "finally/backend/app/api/routes_watchlist.py",
+      "finally/backend/app/api/routes_chat.py",
+      "finally/backend/app/db/connection.py",
+      "finally/backend/app/db/schema.sql",
+      "finally/backend/app/db/seed.py",
       "finally/backend/app/market/base.py",
       "finally/backend/app/market/simulator.py",
       "finally/backend/app/market/massive_client.py",
       "finally/backend/app/market/cache.py",
       "finally/backend/app/market/stream.py",
       "finally/backend/app/market/poller.py",
-      "finally/backend/tests/test_market.py",
-      "finally/backend/uv.lock",
-      "finally/backend/app/db/__init__.py",
-      "finally/backend/app/db/connection.py",
-      "finally/backend/app/portfolio/__init__.py",
       "finally/backend/app/portfolio/repository.py",
       "finally/backend/app/portfolio/engine.py",
       "finally/backend/app/portfolio/snapshots.py",
-      "finally/backend/app/api/schemas.py",
-      "finally/backend/app/api/routes_portfolio.py",
+      "finally/backend/app/llm/client.py",
+      "finally/backend/app/llm/prompts.py",
+      "finally/backend/app/llm/parser.py",
+      "finally/backend/app/llm/chat_service.py",
+      "finally/backend/tests/test_health.py",
+      "finally/backend/tests/test_schema.py",
+      "finally/backend/tests/test_market.py",
       "finally/backend/tests/test_portfolio.py",
       "finally/backend/tests/test_portfolio_api.py",
-      "finally/backend/app/api/routes_watchlist.py",
       "finally/backend/tests/test_watchlist_api.py",
+      "finally/backend/tests/test_trading_flow.py",
+      "finally/backend/tests/test_llm.py",
+      "finally/backend/tests/test_api.py",
+      "finally/frontend/package.json",
+      "finally/frontend/tsconfig.json",
+      "finally/frontend/next.config.js",
+      "finally/frontend/next-env.d.ts",
+      "finally/frontend/app/layout.tsx",
+      "finally/frontend/app/globals.css",
+      "finally/frontend/app/polish.css",
       "finally/frontend/components/Header.tsx",
       "finally/frontend/components/Sidebar.tsx",
       "finally/frontend/components/MarketOverview.tsx",
       "finally/frontend/components/Watchlist.tsx",
       "finally/frontend/components/PriceChart.tsx",
-      "finally/test/pages/watchlist.page.ts",
-      "finally/test/specs/watchlist.spec.ts",
-      "finally/test/package.json",
       "finally/frontend/components/PortfolioSummary.tsx",
       "finally/frontend/components/TradingPanel.tsx",
       "finally/frontend/components/PositionsTable.tsx",
       "finally/frontend/components/PnlChart.tsx",
       "finally/frontend/components/PortfolioHeatmap.tsx",
-      "finally/backend/tests/test_trading_flow.py",
-      "finally/test/pages/trade.page.ts",
-      "finally/test/pages/portfolio.page.ts",
-      "finally/test/specs/trading.spec.ts",
-      "finally/test/specs/portfolio.spec.ts",
-      "finally/backend/app/llm/__init__.py",
-      "finally/backend/app/llm/client.py",
-      "finally/backend/app/llm/prompts.py",
-      "finally/backend/app/llm/parser.py",
-      "finally/backend/app/llm/chat_service.py",
-      "finally/backend/app/api/routes_chat.py",
-      "finally/backend/tests/test_llm.py",
       "finally/frontend/components/ChatAssistant.tsx",
       "finally/frontend/components/ChatAssistant.test.tsx",
+      "finally/test/pages/dashboard.page.ts",
+      "finally/test/pages/watchlist.page.ts",
+      "finally/test/pages/trade.page.ts",
+      "finally/test/pages/portfolio.page.ts",
       "finally/test/pages/chat.page.ts",
-      "finally/frontend/app/polish.css",
-      "finally/.gitignore",
-      "finally/scripts/start_windows.ps1",
-      "finally/scripts/stop_windows.ps1",
+      "finally/test/fixtures/base.ts",
+      "finally/test/api/helpers.ts",
+      "finally/test/specs/dashboard.spec.ts",
+      "finally/test/specs/watchlist.spec.ts",
+      "finally/test/specs/trading.spec.ts",
+      "finally/test/specs/portfolio.spec.ts",
       "finally/test/specs/chat.spec.ts",
       "finally/test/specs/sse.spec.ts",
       "finally/test/specs/navigation.spec.ts",
       "finally/test/specs/mvp.spec.ts",
-      "finally/test/playwright.config.ts",
-      "finally/test/pages/dashboard.page.ts",
-      "finally/test/fixtures/base.ts",
-      "finally/test/api/helpers.ts",
-      "finally/backend/tests/test_api.py",
-      "finally/test/e2e.spec.ts",
-      "finally/test/specs/dashboard.spec.ts",
-      "finally/Dockerfile",
-      "finally/docker-compose.yml",
-      "finally/test/docker-compose.test.yml",
-      "finally/.env"
+      "finally/frontend/package-lock.json",
+      "finally/backend/app/market/__init__.py",
+      "finally/backend/app/db/__init__.py",
+      "finally/backend/app/portfolio/__init__.py",
+      "finally/test/package.json",
+      "finally/backend/app/llm/__init__.py"
     ],
     "delivery_phases": [
       {
@@ -113,8 +115,27 @@
           "finally/frontend/app/page.tsx",
           "finally/frontend/app/globals.css"
         ],
-        "qa_verify_command": "cd finally && python -m pytest -v",
-        "spec_focus": "Project Foundation"
+        "qa_verify_command": "test -f finally/backend/pyproject.toml && test -f finally/backend/app/main.py && test -f finally/backend/app/api/__init__.py && test -f finally/backend/tests/test_health.py && test -f finally/frontend/package.json && test -f finally/frontend/tsconfig.json && test -f finally/frontend/next.config.js && test -f finally/frontend/app/layout.tsx && test -f finally/frontend/app/page.tsx && test -f finally/frontend/app/globals.css && (cd finally/backend && uv sync && uv run python -c \"import app.main\") && (cd finally/backend && uv run pytest tests/test_health.py -q) && (cd finally/frontend && npm install --ignore-scripts) && (cd finally/frontend && npm run build) && test -f finally/frontend/out/index.html",
+        "spec_focus": "Project Foundation",
+        "file_dependencies": {
+          "finally/backend/app/main.py": [
+            "finally/backend/pyproject.toml",
+            "finally/backend/app/api/__init__.py"
+          ],
+          "finally/backend/tests/test_health.py": [
+            "finally/backend/app/main.py"
+          ],
+          "finally/frontend/app/layout.tsx": [
+            "finally/frontend/package.json",
+            "finally/frontend/tsconfig.json",
+            "finally/frontend/next.config.js",
+            "finally/frontend/app/globals.css"
+          ],
+          "finally/frontend/app/page.tsx": [
+            "finally/frontend/app/layout.tsx",
+            "finally/frontend/app/globals.css"
+          ]
+        }
       },
       {
         "id": "project-foundation-support",
@@ -124,16 +145,49 @@
           "finally/backend/app/db/seed.py",
           "finally/backend/tests/test_schema.py",
           "finally/frontend/next-env.d.ts",
+          "finally/Dockerfile",
+          "finally/docker-compose.yml",
           "finally/.env.example",
           "finally/scripts/start_mac.sh",
           "finally/scripts/stop_mac.sh",
           "finally/db/.gitkeep"
         ],
-        "qa_verify_command": "cd finally && test -f scripts/start_mac.sh && test -f scripts/stop_mac.sh",
+        "qa_verify_command": "test -f finally/backend/app/db/schema.sql && test -f finally/backend/app/db/seed.py && test -f finally/backend/tests/test_schema.py && test -f finally/frontend/next-env.d.ts && test -f finally/Dockerfile && test -f finally/docker-compose.yml && test -f finally/.env.example && test -f finally/scripts/start_mac.sh && test -f finally/scripts/stop_mac.sh && test -f finally/db/.gitkeep && (cd finally/frontend && npm install --ignore-scripts) && (cd finally/frontend && npm run build) && test -f finally/frontend/out/index.html && (cd finally/backend && uv run pytest tests/test_schema.py -q)",
         "depends_on": [
           "project-foundation"
         ],
-        "spec_focus": "Project Foundation"
+        "spec_focus": "Project Foundation",
+        "file_dependencies": {
+          "finally/Dockerfile": [
+            "finally/frontend/package.json",
+            "finally/frontend/next.config.js",
+            "finally/backend/pyproject.toml",
+            "finally/backend/app/main.py"
+          ],
+          "finally/backend/app/db/seed.py": [
+            "finally/backend/app/db/schema.sql"
+          ],
+          "finally/backend/tests/test_schema.py": [
+            "finally/backend/app/db/schema.sql",
+            "finally/backend/app/db/seed.py"
+          ],
+          "finally/docker-compose.yml": [
+            "finally/Dockerfile",
+            "finally/.env.example"
+          ],
+          "finally/frontend/next-env.d.ts": [
+            "finally/frontend/tsconfig.json",
+            "finally/frontend/next.config.js"
+          ],
+          "finally/scripts/start_mac.sh": [
+            "finally/Dockerfile",
+            "finally/.env.example",
+            "finally/db/.gitkeep"
+          ],
+          "finally/scripts/stop_mac.sh": [
+            "finally/Dockerfile"
+          ]
+        }
       },
       {
         "id": "core-market-infrastructure",
@@ -153,7 +207,36 @@
         "depends_on": [
           "project-foundation-support"
         ],
-        "spec_focus": "Core Market Infrastructure"
+        "spec_focus": "Core Market Infrastructure",
+        "file_dependencies": {
+          "finally/backend/app/market/massive_client.py": [
+            "finally/backend/app/market/base.py",
+            "finally/backend/app/market/cache.py"
+          ],
+          "finally/backend/app/market/poller.py": [
+            "finally/backend/app/market/base.py",
+            "finally/backend/app/market/simulator.py",
+            "finally/backend/app/market/massive_client.py",
+            "finally/backend/app/market/cache.py"
+          ],
+          "finally/backend/app/market/simulator.py": [
+            "finally/backend/app/market/base.py",
+            "finally/backend/app/market/cache.py"
+          ],
+          "finally/backend/app/market/stream.py": [
+            "finally/backend/app/market/cache.py"
+          ],
+          "finally/backend/tests/test_market.py": [
+            "finally/backend/app/market/base.py",
+            "finally/backend/app/market/simulator.py",
+            "finally/backend/app/market/massive_client.py",
+            "finally/backend/app/market/cache.py",
+            "finally/backend/app/market/stream.py"
+          ],
+          "finally/backend/uv.lock": [
+            "finally/backend/pyproject.toml"
+          ]
+        }
       },
       {
         "id": "database-portfolio-engine",
@@ -174,7 +257,40 @@
         "depends_on": [
           "core-market-infrastructure"
         ],
-        "spec_focus": "Database & Portfolio Engine"
+        "spec_focus": "Database & Portfolio Engine",
+        "file_dependencies": {
+          "finally/backend/app/api/routes_portfolio.py": [
+            "finally/backend/app/api/schemas.py",
+            "finally/backend/app/portfolio/engine.py",
+            "finally/backend/app/portfolio/snapshots.py",
+            "finally/backend/app/portfolio/repository.py",
+            "finally/backend/app/market/cache.py"
+          ],
+          "finally/backend/app/db/connection.py": [
+            "finally/backend/app/db/schema.sql",
+            "finally/backend/app/db/seed.py"
+          ],
+          "finally/backend/app/portfolio/engine.py": [
+            "finally/backend/app/portfolio/repository.py",
+            "finally/backend/app/market/cache.py"
+          ],
+          "finally/backend/app/portfolio/repository.py": [
+            "finally/backend/app/db/connection.py"
+          ],
+          "finally/backend/app/portfolio/snapshots.py": [
+            "finally/backend/app/portfolio/repository.py",
+            "finally/backend/app/market/cache.py"
+          ],
+          "finally/backend/tests/test_portfolio.py": [
+            "finally/backend/app/portfolio/engine.py",
+            "finally/backend/app/portfolio/repository.py",
+            "finally/backend/app/portfolio/snapshots.py"
+          ],
+          "finally/backend/tests/test_portfolio_api.py": [
+            "finally/backend/app/api/routes_portfolio.py",
+            "finally/backend/app/api/schemas.py"
+          ]
+        }
       },
       {
         "id": "watchlist-market-ui",
@@ -195,7 +311,43 @@
         "depends_on": [
           "database-portfolio-engine"
         ],
-        "spec_focus": "Watchlist & Market UI"
+        "spec_focus": "Watchlist & Market UI",
+        "file_dependencies": {
+          "finally/backend/app/api/routes_watchlist.py": [
+            "finally/backend/app/api/schemas.py",
+            "finally/backend/app/portfolio/repository.py",
+            "finally/backend/app/market/cache.py"
+          ],
+          "finally/backend/tests/test_watchlist_api.py": [
+            "finally/backend/app/api/routes_watchlist.py"
+          ],
+          "finally/frontend/components/Header.tsx": [
+            "finally/frontend/app/layout.tsx",
+            "finally/frontend/app/globals.css"
+          ],
+          "finally/frontend/components/MarketOverview.tsx": [
+            "finally/frontend/components/Watchlist.tsx"
+          ],
+          "finally/frontend/components/PriceChart.tsx": [
+            "finally/frontend/app/layout.tsx"
+          ],
+          "finally/frontend/components/Sidebar.tsx": [
+            "finally/frontend/app/layout.tsx"
+          ],
+          "finally/frontend/components/Watchlist.tsx": [
+            "finally/frontend/app/layout.tsx",
+            "finally/frontend/app/globals.css"
+          ],
+          "finally/test/package.json": [
+            "finally/frontend/package.json"
+          ],
+          "finally/test/pages/watchlist.page.ts": [
+            "finally/test/package.json"
+          ],
+          "finally/test/specs/watchlist.spec.ts": [
+            "finally/test/pages/watchlist.page.ts"
+          ]
+        }
       },
       {
         "id": "portfolio-visualisation-trading",
@@ -217,7 +369,42 @@
           "database-portfolio-engine",
           "watchlist-market-ui"
         ],
-        "spec_focus": "Portfolio Visualisation & Trading"
+        "spec_focus": "Portfolio Visualisation & Trading",
+        "file_dependencies": {
+          "finally/backend/tests/test_trading_flow.py": [
+            "finally/backend/app/api/routes_portfolio.py",
+            "finally/backend/app/portfolio/engine.py"
+          ],
+          "finally/frontend/components/PnlChart.tsx": [
+            "finally/frontend/app/layout.tsx"
+          ],
+          "finally/frontend/components/PortfolioHeatmap.tsx": [
+            "finally/frontend/app/layout.tsx"
+          ],
+          "finally/frontend/components/PortfolioSummary.tsx": [
+            "finally/frontend/app/layout.tsx",
+            "finally/frontend/app/globals.css"
+          ],
+          "finally/frontend/components/PositionsTable.tsx": [
+            "finally/frontend/app/layout.tsx"
+          ],
+          "finally/frontend/components/TradingPanel.tsx": [
+            "finally/frontend/app/layout.tsx",
+            "finally/frontend/app/globals.css"
+          ],
+          "finally/test/pages/portfolio.page.ts": [
+            "finally/test/package.json"
+          ],
+          "finally/test/pages/trade.page.ts": [
+            "finally/test/package.json"
+          ],
+          "finally/test/specs/portfolio.spec.ts": [
+            "finally/test/pages/portfolio.page.ts"
+          ],
+          "finally/test/specs/trading.spec.ts": [
+            "finally/test/pages/trade.page.ts"
+          ]
+        }
       },
       {
         "id": "ai-trading-assistant",
@@ -238,7 +425,46 @@
         "depends_on": [
           "portfolio-visualisation-trading"
         ],
-        "spec_focus": "AI Trading Assistant"
+        "spec_focus": "AI Trading Assistant",
+        "file_dependencies": {
+          "finally/backend/app/api/routes_chat.py": [
+            "finally/backend/app/llm/chat_service.py",
+            "finally/backend/app/api/schemas.py"
+          ],
+          "finally/backend/app/llm/chat_service.py": [
+            "finally/backend/app/llm/client.py",
+            "finally/backend/app/llm/prompts.py",
+            "finally/backend/app/llm/parser.py",
+            "finally/backend/app/portfolio/engine.py",
+            "finally/backend/app/portfolio/repository.py"
+          ],
+          "finally/backend/app/llm/client.py": [
+            "finally/backend/pyproject.toml"
+          ],
+          "finally/backend/app/llm/parser.py": [
+            "finally/backend/app/api/schemas.py"
+          ],
+          "finally/backend/app/llm/prompts.py": [
+            "finally/backend/app/portfolio/repository.py",
+            "finally/backend/app/market/cache.py"
+          ],
+          "finally/backend/tests/test_llm.py": [
+            "finally/backend/app/llm/parser.py",
+            "finally/backend/app/llm/chat_service.py",
+            "finally/backend/app/llm/client.py"
+          ],
+          "finally/frontend/components/ChatAssistant.test.tsx": [
+            "finally/frontend/components/ChatAssistant.tsx",
+            "finally/frontend/package.json"
+          ],
+          "finally/frontend/components/ChatAssistant.tsx": [
+            "finally/frontend/app/layout.tsx",
+            "finally/frontend/app/globals.css"
+          ],
+          "finally/test/pages/chat.page.ts": [
+            "finally/test/package.json"
+          ]
+        }
       },
       {
         "id": "application-polish",
@@ -246,6 +472,7 @@
         "required_files": [
           "finally/frontend/app/polish.css",
           "finally/.gitignore",
+          "finally/frontend/package-lock.json",
           "finally/frontend/app/page.tsx",
           "finally/scripts/start_windows.ps1",
           "finally/scripts/stop_windows.ps1",
@@ -254,34 +481,120 @@
           "finally/test/specs/navigation.spec.ts",
           "finally/test/specs/mvp.spec.ts"
         ],
-        "qa_verify_command": "test -f finally/frontend/app/polish.css && test -f finally/.gitignore && test -f finally/frontend/app/page.tsx && test -f finally/scripts/start_windows.ps1 && test -f finally/scripts/stop_windows.ps1 && test -f finally/test/specs/chat.spec.ts && test -f finally/test/specs/sse.spec.ts && test -f finally/test/specs/navigation.spec.ts && test -f finally/test/specs/mvp.spec.ts && (for c in Header Watchlist MarketOverview PriceChart PortfolioSummary PositionsTable TradingPanel ChatAssistant; do grep -q \"<$c\" finally/frontend/app/page.tsx || exit 1; done) && (cd finally/frontend && npm run build)",
+        "qa_verify_command": "test -f finally/frontend/app/polish.css && test -f finally/.gitignore && test -f finally/frontend/app/page.tsx && test -f finally/scripts/start_windows.ps1 && test -f finally/scripts/stop_windows.ps1 && test -f finally/test/specs/chat.spec.ts && test -f finally/test/specs/sse.spec.ts && test -f finally/test/specs/navigation.spec.ts && test -f finally/test/specs/mvp.spec.ts && test -f finally/frontend/package-lock.json && (for c in Header Watchlist MarketOverview PriceChart PortfolioSummary PositionsTable TradingPanel ChatAssistant; do grep -q \"<$c\" finally/frontend/app/page.tsx || exit 1; done) && (cd finally/frontend && npm run build)",
         "depends_on": [
           "ai-trading-assistant"
         ],
-        "spec_focus": "Application Polish"
+        "spec_focus": "Application Polish",
+        "file_dependencies": {
+          "finally/frontend/app/page.tsx": [
+            "finally/frontend/components/Header.tsx",
+            "finally/frontend/components/Sidebar.tsx",
+            "finally/frontend/components/MarketOverview.tsx",
+            "finally/frontend/components/Watchlist.tsx",
+            "finally/frontend/components/PriceChart.tsx",
+            "finally/frontend/components/PortfolioSummary.tsx",
+            "finally/frontend/components/TradingPanel.tsx",
+            "finally/frontend/components/PositionsTable.tsx",
+            "finally/frontend/components/PnlChart.tsx",
+            "finally/frontend/components/PortfolioHeatmap.tsx",
+            "finally/frontend/components/ChatAssistant.tsx",
+            "finally/frontend/app/polish.css"
+          ],
+          "finally/frontend/app/polish.css": [
+            "finally/frontend/app/globals.css"
+          ],
+          "finally/frontend/package-lock.json": [
+            "finally/frontend/package.json"
+          ],
+          "finally/scripts/start_windows.ps1": [
+            "finally/Dockerfile",
+            "finally/.env.example"
+          ],
+          "finally/scripts/stop_windows.ps1": [
+            "finally/Dockerfile"
+          ],
+          "finally/test/specs/chat.spec.ts": [
+            "finally/test/pages/chat.page.ts"
+          ],
+          "finally/test/specs/mvp.spec.ts": [
+            "finally/test/pages/watchlist.page.ts",
+            "finally/test/pages/trade.page.ts",
+            "finally/test/pages/portfolio.page.ts",
+            "finally/test/pages/chat.page.ts"
+          ],
+          "finally/test/specs/navigation.spec.ts": [
+            "finally/test/pages/watchlist.page.ts"
+          ],
+          "finally/test/specs/sse.spec.ts": [
+            "finally/test/pages/watchlist.page.ts"
+          ]
+        }
       },
       {
         "id": "testing-release",
         "title": "Testing & Release",
         "required_files": [
+          "finally/.env",
+          "finally/planning/PLAN.md",
           "finally/test/playwright.config.ts",
+          "finally/test/docker-compose.test.yml",
           "finally/test/pages/dashboard.page.ts",
           "finally/test/fixtures/base.ts",
           "finally/test/api/helpers.ts",
           "finally/backend/tests/test_api.py",
           "finally/test/e2e.spec.ts",
-          "finally/test/specs/dashboard.spec.ts",
-          "finally/Dockerfile",
-          "finally/docker-compose.yml",
-          "finally/test/docker-compose.test.yml"
+          "finally/test/specs/dashboard.spec.ts"
         ],
-        "qa_verify_command": "cd finally && docker compose -f test/docker-compose.test.yml down && docker compose -f test/docker-compose.test.yml up --exit-code-from playwright",
+        "qa_verify_command": "test -f finally/planning/PLAN.md && test -f finally/test/playwright.config.ts && test -f finally/test/docker-compose.test.yml && test -f finally/test/pages/dashboard.page.ts && test -f finally/test/fixtures/base.ts && test -f finally/test/api/helpers.ts && test -f finally/backend/tests/test_api.py && test -f finally/test/e2e.spec.ts && test -f finally/test/specs/dashboard.spec.ts && test -f finally/Dockerfile && test -f finally/.env && (cd finally/backend && uv run pytest -q) && (cd finally/test && npm install --ignore-scripts && npx playwright test --project=chromium)",
         "depends_on": [
           "application-polish"
         ],
-        "spec_focus": "Testing & Release"
+        "spec_focus": "Testing & Release",
+        "file_dependencies": {
+          "finally/.env": [
+            "finally/.env.example"
+          ],
+          "finally/backend/tests/test_api.py": [
+            "finally/backend/app/main.py",
+            "finally/backend/app/api/routes_portfolio.py",
+            "finally/backend/app/api/routes_watchlist.py",
+            "finally/backend/app/api/routes_chat.py"
+          ],
+          "finally/planning/PLAN.md": [
+            "finally/backend/app/main.py",
+            "finally/test/playwright.config.ts"
+          ],
+          "finally/test/api/helpers.ts": [
+            "finally/test/package.json"
+          ],
+          "finally/test/docker-compose.test.yml": [
+            "finally/Dockerfile",
+            "finally/.env.example",
+            "finally/test/playwright.config.ts"
+          ],
+          "finally/test/e2e.spec.ts": [
+            "finally/test/fixtures/base.ts",
+            "finally/test/pages/dashboard.page.ts"
+          ],
+          "finally/test/fixtures/base.ts": [
+            "finally/test/playwright.config.ts",
+            "finally/test/api/helpers.ts"
+          ],
+          "finally/test/pages/dashboard.page.ts": [
+            "finally/test/fixtures/base.ts"
+          ],
+          "finally/test/playwright.config.ts": [
+            "finally/test/package.json",
+            "finally/backend/app/main.py"
+          ],
+          "finally/test/specs/dashboard.spec.ts": [
+            "finally/test/pages/dashboard.page.ts"
+          ]
+        }
       }
     ],
+    "explicit_delivery_contract": true,
     "active_phase_id": "project-foundation",
     "spec_summary": "",
     "min_architecture_bytes": 3200,
