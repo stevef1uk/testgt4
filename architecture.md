@@ -148,9 +148,9 @@ Canonical routes (verbatim from SPEC):
 
 Entrypoint wiring (`finally/backend/app/main.py`, `def create_app(...) -> FastAPI`):
 1. Resolve config from environment (`MASSIVE_API_KEY`, `LLM_MOCK`, `OPENROUTER_API_KEY`, `FRONTEND_OUT_DIR`).
-2. Call `init_db` to create the schema and seed defaults if missing.
-3. Build `PriceCache` and select the provider (Massive when the key is non-empty, otherwise simulator).
-4. Start the background market task and the 30s snapshot task on app startup.
+2. Call `init_db` to create the schema and seed defaults if missing. Not wired in `project-foundation`; the call is added by the `database-portfolio-engine` amendment of `finally/backend/app/main.py` as a lazy import inside the startup hook.
+3. Build `PriceCache` and select the provider (Massive when the key is non-empty, otherwise simulator). Added by the `core-market-infrastructure` amendment with lazy imports; `project-foundation` does not import `app.market`.
+4. Start the background market task and the 30s snapshot task on app startup (`core-market-infrastructure` amendment; snapshot loop wired in `database-portfolio-engine`).
 5. Register routers from `finally/backend/app/api/__init__.py`.
 6. Mount static export from `FRONTEND_OUT_DIR` or `parents[2] / "frontend" / "out"`; `GET /` returns 503 diagnostic if `index.html` is missing.
 
@@ -336,7 +336,7 @@ delivery_phases:
 ## Requirements
 
 ### project-foundation
-FastAPI `uv` project with `create_app(...) -> FastAPI` in `finally/backend/app/main.py` and `GET /api/health` returning `{"status": "ok"}`. Next.js static export (`output: 'export'`) in `finally/frontend/`. `GET /` serves `finally/frontend/out/index.html` and returns 503 with a diagnostic body if the export is missing, never a placeholder.
+FastAPI `uv` project with `create_app(...) -> FastAPI` in `finally/backend/app/main.py` and `GET /api/health` returning `{"status": "ok"}`. Next.js static export (`output: 'export'`) in `finally/frontend/`. `GET /` serves `finally/frontend/out/index.html` and returns 503 with a diagnostic body if the export is missing, never a placeholder. Phase-gating: `finally/backend/app/main.py` imports no DB or market module in this phase, so the phase-1 import check passes without later-phase files.
 
 ### project-foundation-support
 SQLite schema in `finally/backend/app/db/schema.sql` and lazy seed in `finally/backend/app/db/seed.py` (user `default` with cash `10000.0`, ten watchlist tickers). Two-stage `finally/Dockerfile`, `finally/docker-compose.yml`, `finally/.env.example`, macOS start and stop scripts, and `finally/db/.gitkeep`.
