@@ -1,30 +1,35 @@
-# Test Review — Database & Portfolio Engine
+# Test Review — database-portfolio-engine
 
 ## Summary
-All tests pass; phase verify passed (33 passed, 1 warning in 0.34s).
+All in-scope tests exist with real assertions; phase verify PASSED (33 passed, 1 warning).
+
+Verify command: `cd fin/mayor/rig && test -f .../prompt... && (cd finally/backend && uv run pytest tests/test_portfolio.py tests/test_portfolio_api.py -q)`
+Result: `33 passed, 1 warning in 0.35s` (exit 0).
 
 ## Scope
-- In-scope phases evaluated: database-portfolio-engine (active), project-foundation, project-foundation-support, core-market-infrastructure.
-- Future phases deferred (not evaluated): watchlist-market-ui, portfolio-visualisation-trading, ai-trading-assistant, application-polish, testing-release.
+In-scope phases: database-portfolio-engine (active), project-foundation, project-foundation-support, core-market-infrastructure.
+Deferred (out of scope, not evaluated): watchlist-market-ui, portfolio-visualisation-trading, ai-trading-assistant, application-polish, testing-release.
 
 ## Per-requirement results
-### database-portfolio-engine — trade engine (unit)
-- Test file: finally/backend/tests/test_portfolio.py
-- Verify result: PASSED (33 passed)
-- Notes: 22 substantive tests. Real assertions cover weighted average cost, zero fees, buy/sell cash deltas, rejection of overspend/oversell/non-positive quantity/unknown ticker/invalid side with no DB mutation, snapshot persistence, mark-to-market valuation. No TODO/FIXME/stub markers.
 
-### database-portfolio-engine — portfolio API routes (integration)
-- Test file: finally/backend/tests/test_portfolio_api.py
-- Verify result: PASSED
-- Notes: 11 tests. Real TestClient assertions through FastAPI + router cover GET /api/portfolio, POST /api/portfolio/trade, GET /api/portfolio/history, 4xx rejections leaving state unchanged, 422 validation, canonical route set check. No stubs.
+### database-portfolio-engine — trade engine (unit) — PASS
+- Test file: finally/backend/tests/test_portfolio.py (10963 bytes, 22 test functions)
+- Coverage: buy deducts cash / creates position / zero-fee (lines 139-177), weighted avg cost (158-170), insufficient cash rejection with no mutation (179-187), non-positive quantity (190-197), unknown ticker (200-204), invalid side (207-210), sell reduces/removes position (213-237), no short selling (240-252), total value + snapshot persistence (258-288).
+- Verify result: PASS
 
-### Completed in-scope phases
-- project-foundation: finally/backend/tests/test_health.py — present, substantive.
-- project-foundation-support: finally/backend/tests/test_schema.py — present, substantive.
-- core-market-infrastructure: finally/backend/tests/test_market.py — present, substantive.
+### database-portfolio-engine — API routes (integration) — PASS
+- Test file: finally/backend/tests/test_portfolio_api.py (7703 bytes, 11 test functions)
+- Coverage: canonical route introspection (53-67), GET /api/portfolio empty + mark-to-market (69-100), POST trade buy/sell shapes (106-140), 4xx error behaviors and history snapshots.
+- Verify result: PASS
 
-## Bead ownership
-Active-phase test files owned by closed beads: fin-chp (test_portfolio.py), fin-xyf (test_portfolio_api.py); production files by fin-4uy, fin-8x5, fin-aha etc. — all closed, accepted implementation phase.
+### project-foundation — PASS
+- Test file: finally/backend/tests/test_health.py (6330 bytes, 14 test functions) — exists, substantive content.
+
+### project-foundation-support — PASS
+- Test file: finally/backend/tests/test_schema.py (18523 bytes, 22 test functions) — exists, substantive content.
+
+### core-market-infrastructure — PASS
+- Test file: finally/backend/tests/test_market.py (7824 bytes, 18 test functions) — exists, substantive content.
 
 ## Overall assessment
-PASS. All in-scope TEST_PLAN.md rows have existing test files with real assertions; the phase verify command exits green.
+PASS. All in-scope requirement rows map to existing test files with real assertions; phase verify exits green. Future-phase rows are deferred. Next: QA sign-off.
