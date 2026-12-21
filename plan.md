@@ -105,7 +105,7 @@ Bead map order is the execution queue. Every `Depends on:` edge points at a bloc
 - Architecture: architecture.md Docker & Deployment run command `docker run -v finally-data:/app/db -p 8010:8010 --env-file .env finally`; TECH_STACK §2 lists `docker-compose.yml` as optional convenience wrapper.
 - Interfaces: one service building from `finally/Dockerfile` with build context `.` (repo root), ports `8010:8010`, volume `finally-data:/app/db`, `env_file: .env`, and a top-level named volume `finally-data`; must **not** be the playwright harness.
 - Depends on: finally/Dockerfile (`fin-916`), finally/.env.example (`fin-5k2`)
-- Consumed by: finally/scripts/start_mac.sh (`fin-1uy`); SPEC run workflow; end users starting the container.
+- Consumed by: SPEC run workflow; end users starting the container (optional convenience wrapper only — the start script does not use Compose).
 - Acceptance:
   - `docker compose config` renders the app service with build context `.`/dockerfile `finally/Dockerfile`, `8010:8010` port mapping, `finally-data:/app/db` mount, and `.env` env_file.
   - Named volume `finally-data` is declared; no placeholder command overriding the image ENTRYPOINT; no playwright/test service remains here.
@@ -115,7 +115,7 @@ Bead map order is the execution queue. Every `Depends on:` edge points at a bloc
 - Scope: Idempotent macOS/Linux start script implementing SPEC start script behaviour; replace the current script, which runs uvicorn locally instead of the Docker run command.
 - Architecture: TECH_STACK §5 Start/Stop Scripts + §4 Environment Precedence Rule; architecture.md Docker & Deployment run command.
 - Interfaces: bash (`set -euo pipefail`), executable; preserve caller-exported `OPENROUTER_API_KEY`, `LLM_MOCK`, `MASSIVE_API_KEY` so `.env` never overwrites non-empty exported values and forward overrides via `docker run -e`; build `frontend/out/index.html` via `(cd frontend && npm run build)` if missing; build the image `finally` if needed; run exactly `docker run -v finally-data:/app/db -p 8010:8010 --env-file .env finally` with forwarded `-e` overrides; print `http://localhost:8010`.
-- Depends on: finally/.env.example (`fin-5k2`), finally/Dockerfile (`fin-916`), finally/docker-compose.yml (`fin-u17`)
+- Depends on: finally/.env.example (`fin-5k2`), finally/Dockerfile (`fin-916`)
 - Consumed by: end users (macOS/Linux startup).
 - Acceptance:
   - `bash -n` passes; script is executable and idempotent on repeat runs.
