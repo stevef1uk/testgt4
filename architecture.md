@@ -18,7 +18,7 @@ Constraints: market orders only; no auth; no CORS (same-origin); `GET /` must se
 
 Layout root is `finally`. All paths below are relative to the repository root.
 
-Backend (`finally/backend/`):
+Backend files:
 - `finally/backend/pyproject.toml`
 - `finally/backend/uv.lock`
 - `finally/backend/app/main.py`
@@ -57,7 +57,7 @@ Backend (`finally/backend/`):
 - `finally/backend/tests/test_llm.py`
 - `finally/backend/tests/test_api.py`
 
-Frontend (`finally/frontend/`):
+Frontend files:
 - `finally/frontend/package.json`
 - `finally/frontend/tsconfig.json`
 - `finally/frontend/next.config.js`
@@ -79,7 +79,7 @@ Frontend (`finally/frontend/`):
 - `finally/frontend/components/ChatAssistant.tsx`
 - `finally/frontend/components/ChatAssistant.test.tsx`
 
-Repository-level and scripts:
+Repository-level and script files:
 - `finally/Dockerfile`
 - `finally/docker-compose.yml`
 - `finally/.env.example`
@@ -91,7 +91,7 @@ Repository-level and scripts:
 - `finally/scripts/stop_windows.ps1`
 - `finally/planning/PLAN.md`
 
-E2E harness (`finally/test/`):
+E2E harness files:
 - `finally/test/package.json`
 - `finally/test/playwright.config.ts`
 - `finally/test/docker-compose.test.yml`
