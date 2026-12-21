@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_at": "2026-11-27T07:44:25Z",
+  "generated_at": "2026-12-21T08:30:09Z",
   "source": "deterministic",
   "confidence": "high",
   "validation": {
@@ -8,7 +8,7 @@
     "bead_title_contains": "Implement finally/",
     "unittest_module": "",
     "qa_verify_command": "cd finally && pytest",
-    "test_runner": "pytest",
+    "test_runner": "npm",
     "required_files": [
       "finally/backend/pyproject.toml",
       "finally/backend/app/main.py",
@@ -24,7 +24,7 @@
       "finally/backend/app/db/seed.py",
       "finally/backend/tests/test_schema.py",
       "finally/frontend/next-env.d.ts",
-      "finally/.env",
+      "finally/.env.example",
       "finally/scripts/start_mac.sh",
       "finally/scripts/stop_mac.sh",
       "finally/db/.gitkeep",
@@ -95,9 +95,7 @@
       "finally/Dockerfile",
       "finally/docker-compose.yml",
       "finally/test/docker-compose.test.yml",
-      "finally/db/finally.db",
-      "finally/",
-      "finally/frontend/out/"
+      "finally/.env"
     ],
     "delivery_phases": [
       {
@@ -126,7 +124,7 @@
           "finally/backend/app/db/seed.py",
           "finally/backend/tests/test_schema.py",
           "finally/frontend/next-env.d.ts",
-          "finally/.env",
+          "finally/.env.example",
           "finally/scripts/start_mac.sh",
           "finally/scripts/stop_mac.sh",
           "finally/db/.gitkeep"
@@ -151,7 +149,7 @@
           "finally/backend/tests/test_market.py",
           "finally/backend/uv.lock"
         ],
-        "qa_verify_command": "test -f finally/backend/app/market/base.py && test -f finally/backend/app/market/simulator.py && test -f finally/backend/app/market/massive_client.py && test -f finally/backend/app/market/cache.py && test -f finally/backend/app/market/stream.py && test -f finally/backend/app/market/poller.py && test -f finally/backend/uv.lock && (cd finally/backend && uv run pytest tests/test_market.py -q)",
+        "qa_verify_command": "test -f finally/backend/app/market/__init__.py && test -f finally/backend/app/market/base.py && test -f finally/backend/app/market/simulator.py && test -f finally/backend/app/market/massive_client.py && test -f finally/backend/app/market/cache.py && test -f finally/backend/app/market/stream.py && test -f finally/backend/app/market/poller.py && test -f finally/backend/tests/test_market.py && test -f finally/backend/uv.lock && (cd finally/backend && uv run pytest tests/test_market.py -q)",
         "depends_on": [
           "project-foundation-support"
         ],
@@ -172,7 +170,7 @@
           "finally/backend/tests/test_portfolio.py",
           "finally/backend/tests/test_portfolio_api.py"
         ],
-        "qa_verify_command": "test -f finally/backend/app/db/connection.py && test -f finally/backend/app/portfolio/repository.py && test -f finally/backend/app/portfolio/engine.py && test -f finally/backend/app/portfolio/snapshots.py && test -f finally/backend/app/api/schemas.py && test -f finally/backend/app/api/routes_portfolio.py && (cd finally/backend && uv run pytest tests/test_portfolio.py tests/test_portfolio_api.py -q)",
+        "qa_verify_command": "test -f finally/backend/app/db/__init__.py && test -f finally/backend/app/db/connection.py && test -f finally/backend/app/portfolio/__init__.py && test -f finally/backend/app/portfolio/repository.py && test -f finally/backend/app/portfolio/engine.py && test -f finally/backend/app/portfolio/snapshots.py && test -f finally/backend/app/api/schemas.py && test -f finally/backend/app/api/routes_portfolio.py && test -f finally/backend/tests/test_portfolio.py && test -f finally/backend/tests/test_portfolio_api.py && (cd finally/backend && uv run pytest tests/test_portfolio.py tests/test_portfolio_api.py -q)",
         "depends_on": [
           "core-market-infrastructure"
         ],
@@ -193,7 +191,7 @@
           "finally/test/specs/watchlist.spec.ts",
           "finally/test/package.json"
         ],
-        "qa_verify_command": "test -f finally/backend/app/api/routes_watchlist.py && test -f finally/test/package.json && test -f finally/frontend/components/Header.tsx && test -f finally/frontend/components/Sidebar.tsx && test -f finally/frontend/components/MarketOverview.tsx && test -f finally/frontend/components/Watchlist.tsx && test -f finally/frontend/components/PriceChart.tsx && (cd finally/backend && uv run pytest tests/test_watchlist_api.py -q) && (cd finally/frontend && npm run build)",
+        "qa_verify_command": "test -f finally/backend/app/api/routes_watchlist.py && test -f finally/backend/tests/test_watchlist_api.py && test -f finally/frontend/components/Header.tsx && test -f finally/frontend/components/Sidebar.tsx && test -f finally/frontend/components/MarketOverview.tsx && test -f finally/frontend/components/Watchlist.tsx && test -f finally/frontend/components/PriceChart.tsx && test -f finally/test/pages/watchlist.page.ts && test -f finally/test/specs/watchlist.spec.ts && test -f finally/test/package.json && (cd finally/backend && uv run pytest tests/test_watchlist_api.py -q) && (cd finally/frontend && npm run build)",
         "depends_on": [
           "database-portfolio-engine"
         ],
@@ -214,7 +212,7 @@
           "finally/test/specs/trading.spec.ts",
           "finally/test/specs/portfolio.spec.ts"
         ],
-        "qa_verify_command": "test -f finally/frontend/components/PortfolioSummary.tsx && test -f finally/frontend/components/TradingPanel.tsx && test -f finally/frontend/components/PositionsTable.tsx && test -f finally/frontend/components/PnlChart.tsx && test -f finally/frontend/components/PortfolioHeatmap.tsx && test -f finally/backend/tests/test_trading_flow.py && (cd finally/backend && uv run pytest tests/test_portfolio_api.py tests/test_trading_flow.py -q) && (cd finally/frontend && npm run build)",
+        "qa_verify_command": "test -f finally/frontend/components/PortfolioSummary.tsx && test -f finally/frontend/components/TradingPanel.tsx && test -f finally/frontend/components/PositionsTable.tsx && test -f finally/frontend/components/PnlChart.tsx && test -f finally/frontend/components/PortfolioHeatmap.tsx && test -f finally/backend/tests/test_trading_flow.py && test -f finally/test/pages/trade.page.ts && test -f finally/test/pages/portfolio.page.ts && test -f finally/test/specs/trading.spec.ts && test -f finally/test/specs/portfolio.spec.ts && (cd finally/backend && uv run pytest tests/test_portfolio_api.py tests/test_trading_flow.py -q) && (cd finally/frontend && npm run build)",
         "depends_on": [
           "database-portfolio-engine",
           "watchlist-market-ui"
@@ -236,7 +234,7 @@
           "finally/frontend/components/ChatAssistant.test.tsx",
           "finally/test/pages/chat.page.ts"
         ],
-        "qa_verify_command": "test -f finally/backend/app/llm/client.py && test -f finally/backend/app/llm/prompts.py && test -f finally/backend/app/llm/parser.py && test -f finally/backend/app/llm/chat_service.py && test -f finally/backend/app/api/routes_chat.py && test -f finally/frontend/components/ChatAssistant.tsx && test -f finally/frontend/components/ChatAssistant.test.tsx && (cd finally/backend && LLM_MOCK=true uv run pytest tests/test_llm.py -q) && (cd finally/frontend && npm run build)",
+        "qa_verify_command": "test -f finally/backend/app/llm/__init__.py && test -f finally/backend/app/llm/client.py && test -f finally/backend/app/llm/prompts.py && test -f finally/backend/app/llm/parser.py && test -f finally/backend/app/llm/chat_service.py && test -f finally/backend/app/api/routes_chat.py && test -f finally/backend/tests/test_llm.py && test -f finally/frontend/components/ChatAssistant.tsx && test -f finally/frontend/components/ChatAssistant.test.tsx && test -f finally/test/pages/chat.page.ts && (cd finally/backend && LLM_MOCK=true uv run pytest tests/test_llm.py -q) && (cd finally/frontend && npm run build)",
         "depends_on": [
           "portfolio-visualisation-trading"
         ],
@@ -256,7 +254,7 @@
           "finally/test/specs/navigation.spec.ts",
           "finally/test/specs/mvp.spec.ts"
         ],
-        "qa_verify_command": "test -f finally/scripts/start_windows.ps1 && test -f finally/scripts/stop_windows.ps1 && test -f finally/.gitignore && test -f finally/frontend/app/polish.css && (for c in Header Watchlist MarketOverview PriceChart PortfolioSummary PositionsTable TradingPanel ChatAssistant; do grep -q \"<$c\" finally/frontend/app/page.tsx || exit 1; done) && (cd finally/frontend && npm run build)",
+        "qa_verify_command": "test -f finally/frontend/app/polish.css && test -f finally/.gitignore && test -f finally/frontend/app/page.tsx && test -f finally/scripts/start_windows.ps1 && test -f finally/scripts/stop_windows.ps1 && test -f finally/test/specs/chat.spec.ts && test -f finally/test/specs/sse.spec.ts && test -f finally/test/specs/navigation.spec.ts && test -f finally/test/specs/mvp.spec.ts && (for c in Header Watchlist MarketOverview PriceChart PortfolioSummary PositionsTable TradingPanel ChatAssistant; do grep -q \"<$c\" finally/frontend/app/page.tsx || exit 1; done) && (cd finally/frontend && npm run build)",
         "depends_on": [
           "ai-trading-assistant"
         ],
@@ -277,7 +275,7 @@
           "finally/docker-compose.yml",
           "finally/test/docker-compose.test.yml"
         ],
-        "qa_verify_command": "cd finally && docker compose -f test/docker-compose.test.yml down && docker compose -f test/docker-compose.test.yml build --no-cache && docker compose -f test/docker-compose.test.yml up --exit-code-from playwright && (docker rmi test-app:latest 2>/dev/null || true) && docker image prune -f",
+        "qa_verify_command": "cd finally && docker compose -f test/docker-compose.test.yml down && docker compose -f test/docker-compose.test.yml up --exit-code-from playwright",
         "depends_on": [
           "application-polish"
         ],
@@ -294,7 +292,10 @@
     "ui_command": "",
     "max_review_retries": 3,
     "python_venv_dir": "",
-    "dev_server_port": 8010
+    "dev_server_port": 8010,
+    "spec_files": [
+      "SPEC.md"
+    ]
   },
   "test_plan_reviewed": false
 }
