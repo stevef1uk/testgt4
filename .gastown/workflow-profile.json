@@ -120,7 +120,6 @@
         "id": "project-foundation-support",
         "title": "Project Foundation Support",
         "required_files": [
-          "finally/backend/app/db/connection.py",
           "finally/backend/app/db/schema.sql",
           "finally/backend/app/db/seed.py",
           "finally/backend/tests/test_schema.py",
@@ -129,16 +128,16 @@
           "finally/docker-compose.yml",
           "finally/.env.example",
           "finally/scripts/start_mac.sh",
-          "finally/scripts/stop_mac.sh"
+          "finally/scripts/stop_mac.sh",
+          "finally/db/.gitkeep"
         ],
-        "qa_verify_command": "test -f finally/backend/app/db/connection.py && test -f finally/backend/app/db/schema.sql && test -f finally/backend/app/db/seed.py && test -f finally/backend/tests/test_schema.py && test -f finally/frontend/next-env.d.ts && test -f finally/Dockerfile && test -f finally/docker-compose.yml && test -f finally/.env.example && test -f finally/scripts/start_mac.sh && test -f finally/scripts/stop_mac.sh && (cd finally/backend && uv run python -c \"import os, tempfile; from app.db.connection import init_db; init_db(os.path.join(tempfile.mkdtemp(), \\\"finally.db\\\"))\") && (cd finally/backend && uv run pytest tests/test_schema.py -q) && (cd finally/frontend && npm install --ignore-scripts) && (cd finally/frontend && npm run build)",
+        "qa_verify_command": "test -f finally/backend/app/db/schema.sql && test -f finally/backend/app/db/seed.py && test -f finally/backend/tests/test_schema.py && test -f finally/frontend/next-env.d.ts && test -f finally/Dockerfile && test -f finally/docker-compose.yml && test -f finally/.env.example && test -f finally/scripts/start_mac.sh && test -f finally/scripts/stop_mac.sh && test -f finally/db/.gitkeep && (cd finally/frontend && npm install --ignore-scripts) && (cd finally/frontend && npm run build) && (cd finally/backend && uv run pytest tests/test_schema.py -q)",
         "depends_on": [
           "project-foundation"
         ],
         "spec_focus": "Project Foundation",
         "file_dependencies": {
           "finally/backend/tests/test_schema.py": [
-            "finally/backend/app/db/connection.py",
             "finally/backend/app/db/schema.sql",
             "finally/backend/app/db/seed.py"
           ]
@@ -169,6 +168,7 @@
         "title": "Database & Portfolio Engine",
         "required_files": [
           "finally/backend/app/db/__init__.py",
+          "finally/backend/app/db/connection.py",
           "finally/backend/app/portfolio/__init__.py",
           "finally/backend/app/portfolio/repository.py",
           "finally/backend/app/portfolio/engine.py",
@@ -176,10 +176,9 @@
           "finally/backend/app/api/schemas.py",
           "finally/backend/app/api/routes_portfolio.py",
           "finally/backend/tests/test_portfolio.py",
-          "finally/backend/tests/test_portfolio_api.py",
-          "finally/db/.gitkeep"
+          "finally/backend/tests/test_portfolio_api.py"
         ],
-        "qa_verify_command": "test -f finally/db/.gitkeep && test -f finally/backend/app/db/__init__.py && test -f finally/backend/app/db/connection.py && test -f finally/backend/app/portfolio/__init__.py && test -f finally/backend/app/portfolio/repository.py && test -f finally/backend/app/portfolio/engine.py && test -f finally/backend/app/portfolio/snapshots.py && test -f finally/backend/app/api/schemas.py && test -f finally/backend/app/api/routes_portfolio.py && test -f finally/backend/tests/test_portfolio.py && test -f finally/backend/tests/test_portfolio_api.py && (cd finally/backend && uv run pytest tests/test_portfolio.py tests/test_portfolio_api.py -q)",
+        "qa_verify_command": "test -f finally/backend/app/db/__init__.py && test -f finally/backend/app/db/connection.py && test -f finally/backend/app/portfolio/__init__.py && test -f finally/backend/app/portfolio/repository.py && test -f finally/backend/app/portfolio/engine.py && test -f finally/backend/app/portfolio/snapshots.py && test -f finally/backend/app/api/schemas.py && test -f finally/backend/app/api/routes_portfolio.py && test -f finally/backend/tests/test_portfolio.py && test -f finally/backend/tests/test_portfolio_api.py && (cd finally/backend && uv run pytest tests/test_portfolio.py tests/test_portfolio_api.py -q)",
         "depends_on": [
           "core-market-infrastructure",
           "project-foundation-support"
@@ -270,11 +269,23 @@
           "finally/test/specs/navigation.spec.ts",
           "finally/test/specs/mvp.spec.ts"
         ],
-        "qa_verify_command": "test -f finally/frontend/app/polish.css && test -f finally/.gitignore && test -f finally/frontend/app/page.tsx && test -f finally/scripts/start_windows.ps1 && test -f finally/scripts/stop_windows.ps1 && test -f finally/test/specs/chat.spec.ts && test -f finally/test/specs/sse.spec.ts && test -f finally/test/specs/navigation.spec.ts && test -f finally/test/specs/mvp.spec.ts && (for c in Header Watchlist MarketOverview PriceChart PortfolioSummary PositionsTable TradingPanel ChatAssistant; do grep -q \"<$c\" finally/frontend/app/page.tsx || exit 1; done) && (cd finally/frontend && npm run build)",
+        "qa_verify_command": "test -f finally/frontend/app/polish.css && test -f finally/.gitignore && test -f finally/frontend/app/page.tsx && test -f finally/scripts/start_windows.ps1 && test -f finally/scripts/stop_windows.ps1 && test -f finally/test/specs/chat.spec.ts && test -f finally/test/specs/sse.spec.ts && test -f finally/test/specs/navigation.spec.ts && test -f finally/test/specs/mvp.spec.ts && (for c in Header Sidebar Watchlist MarketOverview PriceChart PortfolioSummary PositionsTable PortfolioHeatmap PnlChart TradingPanel ChatAssistant; do grep -q \"<$c\" finally/frontend/app/page.tsx || exit 1; done) && (cd finally/frontend && npm run build)",
         "depends_on": [
           "ai-trading-assistant"
         ],
-        "spec_focus": "Application Polish"
+        "spec_focus": "Application Polish",
+        "file_dependencies": {
+          "finally/frontend/app/page.tsx": [
+            "finally/frontend/components/Header.tsx",
+            "finally/frontend/components/Watchlist.tsx",
+            "finally/frontend/components/MarketOverview.tsx",
+            "finally/frontend/components/PriceChart.tsx",
+            "finally/frontend/components/PortfolioSummary.tsx",
+            "finally/frontend/components/PositionsTable.tsx",
+            "finally/frontend/components/TradingPanel.tsx",
+            "finally/frontend/components/ChatAssistant.tsx"
+          ]
+        }
       },
       {
         "id": "testing-release",
