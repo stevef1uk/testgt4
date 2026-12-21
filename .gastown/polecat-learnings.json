@@ -41,13 +41,6 @@
     },
     {
       "stack": "python",
-      "rule": "Test review lesson: LLM emitted repeated non-terminal outcome JSON — forcing implementation fail back to planning after consecutive no-...",
-      "source": "qa_rework",
-      "hits": 1,
-      "updated_at": "2026-12-21T16:11:00Z"
-    },
-    {
-      "stack": "python",
       "rule": "QA lesson: {\"summary\":\"Stage 1 passed: the configured verify command completed with 33 passed, and the phase tests exercise the specified...",
       "source": "qa_rework",
       "hits": 1,
@@ -59,6 +52,13 @@
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-12-21T16:17:39Z"
+    },
+    {
+      "stack": "python",
+      "rule": "QA lesson: {\"summary\":\"Stage 1 — Spec compliance: passed; the configured verification completed with 33 tests passing",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-12-21T16:19:50Z"
     }
   ]
 }

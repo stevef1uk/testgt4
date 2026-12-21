@@ -6,9 +6,9 @@ Implements exactly the canonical routes:
 - ``POST /api/portfolio/trade``
 - ``GET  /api/portfolio/history``
 
-The repository and price cache are resolved from the FastAPI app state
-(``app.state.repo`` / ``app.state.cache``) with a lazy default so the router
-also works when mounted standalone. No SQL and no trade math live here —
+The repository and price cache are required from the FastAPI app state
+(``app.state.repo`` / ``app.state.cache``), wired at application startup.
+No SQL and no trade math live here —
 those are delegated to ``app.portfolio.repository`` / ``engine`` / ``snapshots``.
 """
 
@@ -26,7 +26,6 @@ from app.api.schemas import (
     TradeRequest,
     TradeResponse,
 )
-from app.db.connection import default_db_path
 from app.market.cache import PriceCache
 from app.portfolio.engine import execute_trade
 from app.portfolio.repository import PortfolioRepository
@@ -39,18 +38,12 @@ router = APIRouter(prefix="/api", tags=["portfolio"])
 # dependency resolution (app state wiring, with lazy defaults)
 # ----------------------------------------------------------------------
 def _get_repo(request: Request) -> PortfolioRepository:
-    repo = getattr(request.app.state, "repo", None)
-    if repo is None:
-        repo = PortfolioRepository(default_db_path())
-        request.app.state.repo = repo
+    repo: PortfolioRepository = request.app.state.repo
     return repo
 
 
 def _get_cache(request: Request) -> PriceCache:
-    cache = getattr(request.app.state, "cache", None)
-    if cache is None:
-        cache = PriceCache()
-        request.app.state.cache = cache
+    cache: PriceCache = request.app.state.cache
     return cache
 
 

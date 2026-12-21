@@ -10,7 +10,6 @@ initialisation (schema + seed) through ``app.db.connection.init_db``.
 
 from __future__ import annotations
 
-import sqlite3
 from pathlib import Path
 from typing import Any
 
@@ -35,9 +34,7 @@ class PortfolioRepository:
         """Close the underlying SQLite connection."""
         self._conn.close()
 
-    @property
-    def connection(self) -> sqlite3.Connection:
-        return self._conn
+
 
     # ------------------------------------------------------------------
     # profile
