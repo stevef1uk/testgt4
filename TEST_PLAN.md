@@ -29,6 +29,15 @@ Scenarios:
 - seed inserts default user and AAPL, GOOGL, MSFT, AMZN, TSLA, NVDA, META, JPM, V, NFLX
 - second seed run leaves row counts unchanged
 - test reads schema.sql via sqlite3 and does not import connection.py
+- finally/Dockerfile (static text check) has stage 1 FROM node:20-slim named frontend-builder and stage 2 FROM python:3.12-slim
+- Dockerfile copies the export with COPY --from=frontend-builder into /app/frontend/out
+- Dockerfile declares EXPOSE 8010 and ENTRYPOINT uvicorn app.main:app --host 0.0.0.0 --port 8010 with no separate CMD
+- Dockerfile runs uv sync --no-dev and sets PATH to /app/backend/.venv/bin
+- finally/docker-compose.yml publishes 8010:8010 and mounts the finally-data volume at /app/db
+- finally/.env.example lists MASSIVE_API_KEY, LLM_MOCK, and OPENROUTER_API_KEY with empty or placeholder values only, no real secrets
+- finally/scripts/start_mac.sh and stop_mac.sh exist and reference port 8010 and docker compose
+- finally/db/.gitkeep exists as the host volume placeholder
+- finally/frontend/next-env.d.ts exists after npm run build (generated tool output, not handwritten)
 Assertions:
 - table name set equals the six SPEC tables
 - users_profile row id default has cash_balance 10000.0
@@ -56,8 +65,8 @@ Assertions:
 
 ### database-portfolio-engine
 Requirement: market-order buy and sell with zero fees, weighted average cost, no short selling; invalid trades return 4xx with state unchanged; snapshots every 30s and after each trade; routes GET /api/portfolio, POST /api/portfolio/trade, GET /api/portfolio/history.
-Level: unit
-Test file: finally/backend/tests/test_portfolio.py
+Level: integration
+Test file: finally/backend/tests/test_portfolio_api.py
 Bead ID: pending
 Phase: database-portfolio-engine
 Scenarios:
