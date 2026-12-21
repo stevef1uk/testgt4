@@ -97,10 +97,10 @@ Queue order: open beads first (`fin-u1p`, `fin-xsz`, `fin-uze`), then dependents
 - Depends on: <none>
 - Consumed by: finally/docker-compose.yml (env_file), finally/scripts/start_mac.sh
 - Acceptance:
-  - Contains keys `OPENROUTER_API_KEY`, `MASSIVE_API_KEY`, and `LLM_MOCK`, each with an empty or `false` placeholder value.
+  - Contains keys `OPENROUTER_API_KEY`, `MASSIVE_API_KEY`, `LLM_MOCK`, and `FRONTEND_OUT_DIR` (the backend reads all four), each with an empty or `false` placeholder value; an empty FRONTEND_OUT_DIR uses the default frontend out resolution.
   - Contains no real secret values.
   - Each non-comment line matches `KEY=value`.
-- Verify: `test -f finally/.env.example && grep -q '^LLM_MOCK=' finally/.env.example`
+- Verify: `test -f finally/.env.example && grep -q '^LLM_MOCK=' finally/.env.example && grep -q '^FRONTEND_OUT_DIR=' finally/.env.example`
 
 ### fin-1uy: finally/scripts/start_mac.sh
 - Scope: macOS start script for the container.
