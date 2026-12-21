@@ -6,7 +6,7 @@ FinAlly is a single-container AI trading workstation with simulated virtual cash
 
 Major components:
 - Market data: `MarketDataProvider` base, GBM simulator, Massive client, shared in-memory `PriceCache`, background poller, SSE stream.
-- Database: lazy SQLite init from `finally/backend/app/db/schema.sql` and `seed.py`, six tables, default seed of 10 tickers and `$10,000` cash.
+- Database: lazy SQLite init from `finally/backend/app/db/schema.sql` and `finally/backend/app/db/seed.py`, six tables, default seed of 10 tickers and `$10,000` cash.
 - Portfolio engine: market-order buy/sell validation (no short selling, zero fees), weighted average cost, snapshots every 30s and after each trade.
 - Watchlist CRUD and portfolio/trade REST routes.
 - LLM assistant: prompt builder with live prices, resilient parser, auto-execution of trades and watchlist changes, persisted chat history.
@@ -182,10 +182,10 @@ Watchlist routes and tests, `Header`, `Sidebar`, `MarketOverview`, `Watchlist`, 
 LLM client, prompt builder, parser, chat service, `POST /api/chat`, `LLM_MOCK=true` mode, `ChatAssistant` with its tests, and the chat page object.
 
 ### Application Polish (`application-polish`)
-`polish.css`, `.gitignore`, `.env`, Windows scripts, the composed `page.tsx`, and the chat, SSE, navigation, and MVP specs.
+`polish.css`, `.gitignore`, Windows scripts, the composed `page.tsx`, and the chat, SSE, navigation, and MVP specs.
 
 ### Testing & Release (`testing-release`)
-`planning/PLAN.md`, Playwright config, test Docker harness, remaining page objects, fixtures, API helpers, `test_api.py`, the E2E golden path, and the dashboard spec.
+`planning/PLAN.md`, Playwright config, test Docker harness, remaining page objects, fixtures, API helpers, `finally/backend/tests/test_api.py`, the E2E golden path, and the dashboard spec.
 
 
 ```yaml
@@ -235,7 +235,8 @@ delivery_phases:
       - finally/backend/app/market/poller.py
       - finally/backend/tests/test_market.py
       - finally/backend/uv.lock
-    qa_verify_command: 'test -f finally/backend/app/market/__init__.py && test -f finally/backend/app/market/base.py && test -f finally/backend/app/market/simulator.py && test -f finally/backend/app/market/massive_client.py && test -f finally/backend/app/market/cache.py && test -f finally/backend/app/market/stream.py && test -f finally/backend/app/market/poller.py && test -f finally/backend/tests/test_market.py && test -f finally/backend/uv.lock && (cd finally/backend && uv run pytest tests/test_market.py -q)'
+      - finally/.env
+    qa_verify_command: 'test -f finally/backend/app/market/__init__.py && test -f finally/backend/app/market/base.py && test -f finally/backend/app/market/simulator.py && test -f finally/backend/app/market/massive_client.py && test -f finally/backend/app/market/cache.py && test -f finally/backend/app/market/stream.py && test -f finally/backend/app/market/poller.py && test -f finally/backend/tests/test_market.py && test -f finally/backend/uv.lock && test -f finally/.env && (cd finally/backend && uv run pytest tests/test_market.py -q)'
     depends_on: [project-foundation-support]
   - id: database-portfolio-engine
     title: "Database & Portfolio Engine"
@@ -307,7 +308,6 @@ delivery_phases:
     required_files:
       - finally/frontend/app/polish.css
       - finally/.gitignore
-      - finally/.env
       - finally/frontend/app/page.tsx
       - finally/scripts/start_windows.ps1
       - finally/scripts/stop_windows.ps1
@@ -315,7 +315,7 @@ delivery_phases:
       - finally/test/specs/sse.spec.ts
       - finally/test/specs/navigation.spec.ts
       - finally/test/specs/mvp.spec.ts
-    qa_verify_command: 'test -f finally/frontend/app/polish.css && test -f finally/.gitignore && test -f finally/.env && test -f finally/frontend/app/page.tsx && test -f finally/scripts/start_windows.ps1 && test -f finally/scripts/stop_windows.ps1 && test -f finally/test/specs/chat.spec.ts && test -f finally/test/specs/sse.spec.ts && test -f finally/test/specs/navigation.spec.ts && test -f finally/test/specs/mvp.spec.ts && (for c in Header Watchlist MarketOverview PriceChart PortfolioSummary PositionsTable TradingPanel ChatAssistant; do grep -q "<$c" finally/frontend/app/page.tsx || exit 1; done) && (cd finally/frontend && npm run build)'
+    qa_verify_command: 'test -f finally/frontend/app/polish.css && test -f finally/.gitignore && test -f finally/frontend/app/page.tsx && test -f finally/scripts/start_windows.ps1 && test -f finally/scripts/stop_windows.ps1 && test -f finally/test/specs/chat.spec.ts && test -f finally/test/specs/sse.spec.ts && test -f finally/test/specs/navigation.spec.ts && test -f finally/test/specs/mvp.spec.ts && (for c in Header Watchlist MarketOverview PriceChart PortfolioSummary PositionsTable TradingPanel ChatAssistant; do grep -q "<$c" finally/frontend/app/page.tsx || exit 1; done) && (cd finally/frontend && npm run build)'
     depends_on: [ai-trading-assistant]
   - id: testing-release
     title: "Testing & Release"
@@ -342,7 +342,7 @@ FastAPI `uv` project with `create_app(...) -> FastAPI` in `finally/backend/app/m
 SQLite schema in `finally/backend/app/db/schema.sql` and lazy seed in `finally/backend/app/db/seed.py` (user `default` with cash `10000.0`, ten watchlist tickers). Two-stage `finally/Dockerfile`, `finally/docker-compose.yml`, `finally/.env.example`, macOS start and stop scripts, and `finally/db/.gitkeep`.
 
 ### core-market-infrastructure
-`MarketDataProvider` in `finally/backend/app/market/base.py`; GBM simulator; Massive REST client; shared `PriceCache`; background poller; `GET /api/stream/prices` SSE emitting named `event: price` frames and unnamed `data:` frames.
+`MarketDataProvider` in `finally/backend/app/market/base.py`; GBM simulator; Massive REST client; shared `PriceCache`; background poller; `GET /api/stream/prices` SSE emitting named `event: price` frames and unnamed `data:` frames. Also owns the seeded runtime environment file `finally/.env` (copied from `finally/.env.example`), which selects the market provider through `MASSIVE_API_KEY`.
 
 ### database-portfolio-engine
 Repository CRUD for all six tables. Market-order trade engine with zero fees, weighted average cost, and no short selling; invalid trades return 4xx and leave state unchanged. Snapshots every 30s and after each trade. Routes `GET /api/portfolio`, `POST /api/portfolio/trade`, `GET /api/portfolio/history`.
@@ -357,7 +357,7 @@ Frontend `PortfolioSummary`, `TradingPanel`, `PositionsTable`, `PnlChart`, `Port
 `POST /api/chat` via `finally/backend/app/llm/chat_service.py` with live prices and portfolio context. LiteLLM via OpenRouter with direct HTTP fallback. Multi-key parser. Auto-executed trades show `✓ Trade Fill` badges. `LLM_MOCK=true` is deterministic.
 
 ### application-polish
-`finally/frontend/app/polish.css`, `finally/.gitignore`, `finally/.env`, Windows start and stop scripts, and `finally/frontend/app/page.tsx` mounting all eight core components. Specs `chat.spec.ts`, `sse.spec.ts`, `navigation.spec.ts`, `mvp.spec.ts`.
+`finally/frontend/app/polish.css`, `finally/.gitignore`, Windows start and stop scripts, and `finally/frontend/app/page.tsx` mounting all eight core components. Specs `chat.spec.ts`, `sse.spec.ts`, `navigation.spec.ts`, `mvp.spec.ts`.
 
 ### testing-release
 `finally/planning/PLAN.md`, Playwright config, Docker test harness, remaining page objects, fixtures, API helpers, `finally/backend/tests/test_api.py`, `finally/test/e2e.spec.ts`, `finally/test/specs/dashboard.spec.ts`. Full pytest and Chromium runs with zero failures and zero skips.
@@ -365,14 +365,14 @@ Frontend `PortfolioSummary`, `TradingPanel`, `PositionsTable`, `PnlChart`, `Port
 ## Unit tests
 
 Backend, under `finally/backend/tests/`:
-- `test_health.py` and `test_schema.py`: lazy init, tables, seed data, `/api/health`.
-- `test_market.py`: GBM output, Massive response parsing, interface conformance.
-- `test_portfolio.py`, `test_portfolio_api.py`, `test_trading_flow.py`: buy and sell math, P&L, rejection of insufficient cash and overselling, snapshot recording.
-- `test_watchlist_api.py`: list, add, duplicate handling, remove.
-- `test_llm.py` (run with `LLM_MOCK=true`): multi-key parsing, malformed responses, trade validation errors.
-- `test_api.py`: status codes, response shapes, error handling.
+- `finally/backend/tests/test_health.py` and `finally/backend/tests/test_schema.py`: lazy init, tables, seed data, `/api/health`.
+- `finally/backend/tests/test_market.py`: GBM output, Massive response parsing, interface conformance.
+- `finally/backend/tests/test_portfolio.py`, `finally/backend/tests/test_portfolio_api.py`, `finally/backend/tests/test_trading_flow.py`: buy and sell math, P&L, rejection of insufficient cash and overselling, snapshot recording.
+- `finally/backend/tests/test_watchlist_api.py`: list, add, duplicate handling, remove.
+- `finally/backend/tests/test_llm.py` (run with `LLM_MOCK=true`): multi-key parsing, malformed responses, trade validation errors.
+- `finally/backend/tests/test_api.py`: status codes, response shapes, error handling.
 
-Frontend, under `finally/frontend/`: `components/ChatAssistant.test.tsx` covers sanitization and the loading state. Component tests cover price flash, watchlist CRUD, and portfolio calculations.
+Frontend, under `finally/frontend/`: `finally/frontend/components/ChatAssistant.test.tsx` covers sanitization and the loading state. Component tests cover price flash, watchlist CRUD, and portfolio calculations.
 
 ## Integration and testing
 
@@ -392,11 +392,11 @@ The application ships as a single container built by `finally/Dockerfile`, a two
 - Definitive Docker contract (required, not narrative): base images are node:20-slim for the frontend builder stage and python:3.12-slim for the runtime stage. Multi-stage build steps are, in order, Stage 1 installs npm dependencies and runs npm run build to write the static export, then Stage 2 installs uv, runs uv sync, copies the backend app and the static export, and sets FRONTEND_OUT_DIR. Exposed port is 8010 (EXPOSE 8010). The CMD directive is uvicorn app.main:app --host 0.0.0.0 --port 8010, identical to the verbatim SPEC launch command.
 - Mandatory Docker acceptance, stated as requirements: base images node:20-slim (frontend builder) and python:3.12-slim (runtime); multi-stage steps are npm install --ignore-scripts plus npm run build in Stage 1, then uv sync and copy of the backend app and static export in Stage 2; EXPOSE 8010; final server CMD is the verbatim SPEC launch command uvicorn app.main:app --host 0.0.0.0 --port 8010.
 - **Persistence:** SQLite lives under `/app/db`, mapped to the named volume `finally-data` (`-v finally-data:/app/db`). The host-side placeholder directory `finally/db/` holds `finally/db/.gitkeep` so the path exists in the repository. Deleting the volume resets the database; the lazy `init_db` call recreates the schema and seeds the default user and ten tickers on the next start.
-- **Environment:** configuration comes from `--env-file .env` (template `finally/.env.example`). Recognised variables are `MASSIVE_API_KEY`, `OPENROUTER_API_KEY`, `LLM_MOCK`, and `FRONTEND_OUT_DIR`. An empty `MASSIVE_API_KEY` selects the GBM simulator.
-- **Compose:** `finally/docker-compose.yml` defines the single `finally` service, builds from `finally/Dockerfile`, publishes `8010:8010`, mounts the `finally-data` volume at `/app/db`, and reads `.env`. The test harness in `finally/test/docker-compose.test.yml` reuses the same image with a separate volume so the E2E run starts from a fresh database.
+- **Environment:** configuration comes from the env file passed via `--env-file` (template `finally/.env.example`, seeded into `finally/.env`). Recognised variables are `MASSIVE_API_KEY`, `OPENROUTER_API_KEY`, `LLM_MOCK`, and `FRONTEND_OUT_DIR`. An empty `MASSIVE_API_KEY` selects the GBM simulator.
+- **Compose:** `finally/docker-compose.yml` defines the single `finally` service, builds from `finally/Dockerfile`, publishes `8010:8010`, mounts the `finally-data` volume at `/app/db`, and reads the env file supplied at launch. The test harness in `finally/test/docker-compose.test.yml` reuses the same image with a separate volume so the E2E run starts from a fresh database.
 - **Host scripts:** `finally/scripts/start_mac.sh` and `finally/scripts/stop_mac.sh` (macOS) and `finally/scripts/start_windows.ps1` and `finally/scripts/stop_windows.ps1` (Windows) build and run the container with the same volume and port mapping and stop it cleanly.
 - **Health:** `GET /api/health` returns `{"status": "ok"}` and is the readiness probe used by the scripts and the Docker healthcheck.
-- **Ignored files:** `finally/.gitignore` excludes `finally/.env`, `finally/db/finally.db`, `finally/frontend/out/`, `finally/frontend/node_modules/`, and `finally/backend/.venv/` so secrets and build outputs are never committed.
+- **Ignored files:** `finally/.gitignore` excludes the local .env secrets file, `finally/db/finally.db`, `finally/frontend/out/`, `finally/frontend/node_modules/`, and `finally/backend/.venv/` so secrets and build outputs are never committed.
 
 
 

@@ -150,9 +150,10 @@
           "finally/backend/app/market/stream.py",
           "finally/backend/app/market/poller.py",
           "finally/backend/tests/test_market.py",
-          "finally/backend/uv.lock"
+          "finally/backend/uv.lock",
+          "finally/.env"
         ],
-        "qa_verify_command": "test -f finally/backend/app/market/__init__.py && test -f finally/backend/app/market/base.py && test -f finally/backend/app/market/simulator.py && test -f finally/backend/app/market/massive_client.py && test -f finally/backend/app/market/cache.py && test -f finally/backend/app/market/stream.py && test -f finally/backend/app/market/poller.py && test -f finally/backend/tests/test_market.py && test -f finally/backend/uv.lock && (cd finally/backend && uv run pytest tests/test_market.py -q)",
+        "qa_verify_command": "test -f finally/backend/app/market/__init__.py && test -f finally/backend/app/market/base.py && test -f finally/backend/app/market/simulator.py && test -f finally/backend/app/market/massive_client.py && test -f finally/backend/app/market/cache.py && test -f finally/backend/app/market/stream.py && test -f finally/backend/app/market/poller.py && test -f finally/backend/tests/test_market.py && test -f finally/backend/uv.lock && test -f finally/.env && (cd finally/backend && uv run pytest tests/test_market.py -q)",
         "depends_on": [
           "project-foundation-support"
         ],
@@ -249,7 +250,6 @@
         "required_files": [
           "finally/frontend/app/polish.css",
           "finally/.gitignore",
-          "finally/.env",
           "finally/frontend/app/page.tsx",
           "finally/scripts/start_windows.ps1",
           "finally/scripts/stop_windows.ps1",
@@ -258,7 +258,7 @@
           "finally/test/specs/navigation.spec.ts",
           "finally/test/specs/mvp.spec.ts"
         ],
-        "qa_verify_command": "test -f finally/frontend/app/polish.css && test -f finally/.gitignore && test -f finally/.env && test -f finally/frontend/app/page.tsx && test -f finally/scripts/start_windows.ps1 && test -f finally/scripts/stop_windows.ps1 && test -f finally/test/specs/chat.spec.ts && test -f finally/test/specs/sse.spec.ts && test -f finally/test/specs/navigation.spec.ts && test -f finally/test/specs/mvp.spec.ts && (for c in Header Watchlist MarketOverview PriceChart PortfolioSummary PositionsTable TradingPanel ChatAssistant; do grep -q \"<$c\" finally/frontend/app/page.tsx || exit 1; done) && (cd finally/frontend && npm run build)",
+        "qa_verify_command": "test -f finally/frontend/app/polish.css && test -f finally/.gitignore && test -f finally/frontend/app/page.tsx && test -f finally/scripts/start_windows.ps1 && test -f finally/scripts/stop_windows.ps1 && test -f finally/test/specs/chat.spec.ts && test -f finally/test/specs/sse.spec.ts && test -f finally/test/specs/navigation.spec.ts && test -f finally/test/specs/mvp.spec.ts && (for c in Header Watchlist MarketOverview PriceChart PortfolioSummary PositionsTable TradingPanel ChatAssistant; do grep -q \"<$c\" finally/frontend/app/page.tsx || exit 1; done) && (cd finally/frontend && npm run build)",
         "depends_on": [
           "ai-trading-assistant"
         ],
