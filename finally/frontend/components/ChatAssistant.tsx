@@ -2,10 +2,46 @@
 
 import { useState } from "react";
 
+export type TradeFill = {
+  ticker: string;
+  side: string;
+  quantity: number;
+  price: number | null;
+};
+
 export type ChatMessage = {
   role: "user" | "assistant";
   content: string;
+  fills?: TradeFill[];
 };
+
+type ExecutedAction = {
+  type: string;
+  result: {
+    ok: boolean;
+    ticker?: string;
+    side?: string;
+    quantity?: number;
+    price?: number | null;
+    error?: string | null;
+  };
+};
+
+type ChatResponse = {
+  reply: string;
+  executed?: ExecutedAction[];
+};
+
+function toFills(executed: ExecutedAction[] | undefined): TradeFill[] {
+  return (executed ?? [])
+    .filter((a) => a.type === "trade" && a.result?.ok)
+    .map((a) => ({
+      ticker: String(a.result.ticker ?? ""),
+      side: String(a.result.side ?? ""),
+      quantity: Number(a.result.quantity ?? 0),
+      price: a.result.price ?? null,
+    }));
+}
 
 type ChatAssistantProps = {
   apiBase?: string;
@@ -37,8 +73,11 @@ export default function ChatAssistant({ apiBase = "" }: ChatAssistantProps) {
       if (!res.ok) {
         throw new Error(`Chat request failed (${res.status})`);
       }
-      const data: { reply: string } = await res.json();
-      setMessages((prev) => [...prev, { role: "assistant", content: data.reply }]);
+      const data: ChatResponse = await res.json();
+      setMessages((prev) => [
+        ...prev,
+        { role: "assistant", content: data.reply, fills: toFills(data.executed) },
+      ]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Chat request failed");
     } finally {
@@ -52,6 +91,12 @@ export default function ChatAssistant({ apiBase = "" }: ChatAssistantProps) {
         {messages.map((m, i) => (
           <li key={i} data-role={m.role}>
             {m.content}
+            {m.fills?.map((f, j) => (
+              <span key={j} data-testid="trade-fill" className="block text-sm">
+                ✓ Trade Fill: {f.side.toUpperCase()} {f.quantity} {f.ticker}
+                {f.price != null ? ` @ $${f.price.toFixed(2)}` : ""}
+              </span>
+            ))}
           </li>
         ))}
       </ul>

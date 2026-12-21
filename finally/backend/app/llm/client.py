@@ -72,3 +72,12 @@ async def call_llm(messages: list[dict[str, str]]) -> str:
     except Exception:
         # Exactly one HTTP fallback attempt after LiteLLM fails.
         return await asyncio.to_thread(_call_openrouter_http, messages)
+
+
+def complete_sync(messages: list[dict[str, str]]) -> str:
+    """Synchronous completion adapter matching chat_service.CompletionFn.
+
+    Runs call_llm to completion on a fresh event loop. Intended for sync
+    FastAPI handlers, which run in a worker thread with no active loop.
+    """
+    return asyncio.run(call_llm(messages))

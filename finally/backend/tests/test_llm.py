@@ -76,6 +76,7 @@ def _make_app(prices: dict[str, float], portfolio: dict) -> FastAPI:
     app.include_router(routes_chat.router)
     app.dependency_overrides[routes_chat.get_completion] = lambda: _fake_completion
     app.dependency_overrides[routes_chat.get_state] = lambda: (lambda: (prices, portfolio))
+    app.dependency_overrides[routes_chat.get_executor] = lambda: (lambda action: {"ok": False})
     return app
 
 
@@ -83,10 +84,116 @@ def test_post_chat_returns_reply() -> None:
     client = TestClient(_make_app({"AAPL": 190.5}, {"cash": 10000.0, "total_value": 10000.0}))
     resp = client.post("/api/chat", json={"message": "hi", "history": []})
     assert resp.status_code == 200
-    assert resp.json() == {"reply": "Hello from the mock.\n\nBye"}
+    body = resp.json()
+    assert body["reply"] == "Hello from the mock.\n\nBye"
+    assert body["executed"] == []
 
 
 def test_post_chat_rejects_empty_message() -> None:
     client = TestClient(_make_app({}, {"cash": 0.0, "total_value": 0.0}))
     resp = client.post("/api/chat", json={"message": "", "history": []})
     assert resp.status_code == 422
+
+
+class _FakeRepo:
+    """Minimal repository stand-in exposing the reads used by chat wiring."""
+
+    def __init__(self, cash: float = 10000.0) -> None:
+        self._cash = cash
+
+    def list_positions(self) -> list[dict]:
+        return []
+
+    def get_cash_balance(self) -> float:
+        return self._cash
+
+
+def _wired_app(completion_text: str) -> FastAPI:
+    """App using the real get_state/get_executor, reading app.state repo and cache."""
+    from app.market.cache import PriceCache
+
+    app = FastAPI()
+    app.include_router(routes_chat.router)
+    app.state.repo = _FakeRepo()
+    app.state.cache = PriceCache()
+    app.dependency_overrides[routes_chat.get_completion] = lambda: (lambda messages: completion_text)
+    return app
+
+
+def test_post_chat_trade_without_price_is_reported_not_executed() -> None:
+    # Empty cache: execute_trade must reject with a price error, not fill.
+    app = _wired_app('{"action": "buy", "ticker": "AAPL", "quantity": 2}')
+    client = TestClient(app)
+    resp = client.post("/api/chat", json={"message": "buy 2 AAPL", "history": []})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["reply"] == "Order BUY 2 AAPL: executed."
+    assert len(body["executed"]) == 1
+    result = body["executed"][0]["result"]
+    assert result["ok"] is False
+    assert "No price available" in result["error"]
+
+
+def test_post_chat_invalid_trade_is_plain_text_and_not_executed() -> None:
+    # 'hold' is not a valid trade action: parser must not lift it as a trade.
+    app = _wired_app('{"action": "hold", "ticker": "AAPL", "quantity": 2}')
+    client = TestClient(app)
+    resp = client.post("/api/chat", json={"message": "hold", "history": []})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["executed"] == []
+    assert "{" not in body["reply"]
+
+
+def test_post_chat_malformed_json_returns_text_without_fences() -> None:
+    app = _wired_app('```json\n{"reply": "oops"\n```')
+    client = TestClient(app)
+    resp = client.post("/api/chat", json={"message": "hi", "history": []})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["executed"] == []
+    assert "```" not in body["reply"]
+
+
+def test_post_chat_watchlist_action_is_reported_as_not_executed() -> None:
+    app = _wired_app(
+        '{"reply": "Added", "watchlist_actions": [{"action": "add", "ticker": "PYPL"}]}'
+    )
+    client = TestClient(app)
+    resp = client.post("/api/chat", json={"message": "add PYPL", "history": []})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["reply"] == "Added"
+    assert body["executed"][0]["type"] == "watchlist"
+    assert body["executed"][0]["result"]["ok"] is False
+
+
+def test_call_llm_mock_mode_returns_mock_reply_without_network(monkeypatch) -> None:
+    import asyncio
+
+    from app.llm import client
+
+    monkeypatch.setenv("LLM_MOCK", "true")
+
+    async def _boom(messages):  # pragma: no cover - must not be reached
+        raise AssertionError("network path reached in mock mode")
+
+    monkeypatch.setattr(client, "_call_litellm", _boom)
+    reply = asyncio.run(client.call_llm([{"role": "user", "content": "x"}]))
+    assert reply == client.MOCK_REPLY
+
+
+def test_call_llm_falls_back_to_http_when_litellm_fails(monkeypatch) -> None:
+    import asyncio
+
+    from app.llm import client
+
+    monkeypatch.setenv("LLM_MOCK", "false")
+
+    async def _fail(messages):
+        raise RuntimeError("litellm down")
+
+    monkeypatch.setattr(client, "_call_litellm", _fail)
+    monkeypatch.setattr(client, "_call_openrouter_http", lambda messages: "from http")
+    reply = asyncio.run(client.call_llm([{"role": "user", "content": "x"}]))
+    assert reply == "from http"

@@ -7,12 +7,54 @@ does not depend on the client's transport (LiteLLM or direct OpenRouter HTTP).
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from typing import Any
 
-from .parser import clean_reply
+from .parser import parse_llm_reply
 from .prompts import build_messages
 
 CompletionFn = Callable[[list[dict]], str]
+# Executes one parsed trade or watchlist action and returns a result dict.
+# Injected by the caller so this module stays independent of the portfolio engine.
+ActionExecutor = Callable[[dict[str, Any]], dict[str, Any]]
+
+
+@dataclass
+class ChatResult:
+    reply: str
+    trade: dict[str, Any] | None = None
+    watchlist_actions: list[dict[str, Any]] = field(default_factory=list)
+    executed: list[dict[str, Any]] = field(default_factory=list)
+
+
+def respond_structured(
+    completion: CompletionFn,
+    history: Sequence[Mapping[str, Any]],
+    user_message: str,
+    watchlist_prices: Mapping[str, float],
+    portfolio: Mapping[str, Any],
+    executor: ActionExecutor | None = None,
+) -> ChatResult:
+    """Return the reply plus parsed actions; run actions through executor if given."""
+    messages = build_messages(
+        list(history),
+        user_message,
+        dict(watchlist_prices),
+        dict(portfolio),
+    )
+    parsed = parse_llm_reply(completion(messages))
+    executed: list[dict[str, Any]] = []
+    if executor is not None:
+        if parsed.trade is not None:
+            executed.append({"type": "trade", "result": executor({"type": "trade", **parsed.trade})})
+        for action in parsed.watchlist_actions:
+            executed.append({"type": "watchlist", "result": executor({"type": "watchlist", **action})})
+    return ChatResult(
+        reply=parsed.reply,
+        trade=parsed.trade,
+        watchlist_actions=parsed.watchlist_actions,
+        executed=executed,
+    )
 
 
 def respond(
@@ -23,10 +65,6 @@ def respond(
     portfolio: Mapping[str, Any],
 ) -> str:
     """Return the assistant's clean plain-text reply to user_message."""
-    messages = build_messages(
-        list(history),
-        user_message,
-        dict(watchlist_prices),
-        dict(portfolio),
-    )
-    return clean_reply(completion(messages))
+    return respond_structured(
+        completion, history, user_message, watchlist_prices, portfolio
+    ).reply
