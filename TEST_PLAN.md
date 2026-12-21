@@ -70,6 +70,38 @@ Assertions:
 - `"access-control-allow-origin" not in {k.lower() for k in response.headers}` for `/api/health`, `/` and the probe route.
 - `create_app().user_middleware` contains no CORS middleware entry.
 
+### project-foundation
+
+Requirement: `finally/backend/app/main.py` exposes `def create_app(...) -> FastAPI` and a module-level `app = create_app()` so `uvicorn app.main:app --host 0.0.0.0 --port 8010` is a valid launch command (architecture.md "Requirements / project-foundation" and entrypoint wiring; plan.md bead `fin-ykj` acceptance).
+Level: integration
+Test file: finally/backend/tests/test_health.py
+Bead ID: fin-lbx
+Phase: project-foundation
+Scenarios:
+- `import app.main` yields a module attribute named `app` that is the result of `create_app()` (a `fastapi.FastAPI` instance), not `None` and not a bare factory function.
+- `app` is usable as an ASGI app: `TestClient(app)` serves `GET /api/health` with `200` and `{"status": "ok"}`.
+- The module-level `app` and a fresh `create_app()` both expose the same `/api/health` route (factory is idempotent, no route duplication).
+Assertions:
+- `hasattr(app.main, "app")` and `isinstance(app.main.app, fastapi.FastAPI)`.
+- `TestClient(app.main.app).get("/api/health").status_code == 200` and `.json() == {"status": "ok"}`.
+- `app.main.app is not app.main.create_app` (the export is an instance, not the factory callable), and `/api/health` appears exactly once in the route paths of both the module-level `app` and a fresh `create_app()`.
+
+### project-foundation
+
+Requirement: `import app.main` must succeed with only phase-1 modules present — DB init, market providers and background tasks are imported lazily inside `create_app` rather than at module import time (architecture.md "Requirements / project-foundation"; plan.md `main.py` scope and "Notes on phase boundaries"; bead `fin-ykj` acceptance: `uv run python -c "import app.main"`).
+Level: unit
+Test file: finally/backend/tests/test_health.py
+Bead ID: fin-lbx
+Phase: project-foundation
+Scenarios:
+- `import app.main` succeeds without importing `app.db`, `app.db.connection`, `app.market`, `app.market.stream`, `app.portfolio` or `app.llm` modules at import time (lazy imports inside the factory).
+- Module-level import of `app.main` does not require `MASSIVE_API_KEY`, `OPENROUTER_API_KEY` or `LLM_MOCK` to be set in the environment.
+- `create_app()` is still callable and returns a `FastAPI` instance after the lazy-import constraint holds.
+Assertions:
+- After importing `app.main`, none of `app.db`, `app.db.connection`, `app.market`, `app.market.stream`, `app.portfolio`, `app.llm` are present in `sys.modules` (checked in a fresh subprocess/interpreter or before any factory call).
+- Importing `app.main` with those phase-2+ modules absent/blocked (e.g. `sys.modules[name] = None` guard or subprocess with only phase-1 packages installed) exits 0.
+- `import app.main` with `MASSIVE_API_KEY`, `OPENROUTER_API_KEY` and `LLM_MOCK` unset succeeds, and `create_app()` returns a `fastapi.FastAPI` instance.
+
 ### project-foundation-support
 
 Requirement: `finally/backend/app/db/schema.sql` defines six tables (`users_profile`, `watchlist`, `positions`, `trades`, `portfolio_snapshots`, `chat_messages`) each with `user_id` default `"default"` where applicable; `seed.py` seeds user `default` with cash `10000.0` and the ten watchlist tickers.
