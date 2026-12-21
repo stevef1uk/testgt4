@@ -1,0 +1,66 @@
+{
+  "0:finally/backend/app/api/__init__.py": {
+    "content": "from fastapi import APIRouter\n\nrouter = APIRouter()\n\n\n@router.get(\"/api/health\")\ndef health() -\u003e dict[str, str]:\n    \"\"\"Read-only health check for Docker/deployment.\"\"\"\n    return {\"status\": \"ok\"}",
+    "md5": "9fe7257e1816b9317de8ace0b6c97c0e",
+    "validated": true,
+    "validated_at": "2026-12-21T12:12:29Z",
+    "created_at": "2026-12-21T12:12:29Z",
+    "design_fingerprint": "98037e16994e3e6dc71c5d353de10fde"
+  },
+  "0:finally/backend/pyproject.toml": {
+    "content": "[project]\nname = \"stockpilot-backend\"\nversion = \"0.1.0\"\nrequires-python = \"\u003e=3.10\"\ndependencies = [\n\"fastapi==0.115.6\",\n\"uvicorn[standard]==0.34.0\",\n\"sqlalchemy==2.0.36\",\n\"pydantic==2.10.4\",\n\"pydantic-settings==2.7.0\",\n\"python-dotenv==1.0.1\",\n\"sse-starlette==2.1.3\",\n\"httpx==0.28.1\",\n\"yfinance==0.2.51\",\n\"pytest==8.3.4\",\n\"pytest-asyncio==0.25.2\",\n]\n\n[build-system]\nrequires = [\"setuptools\u003e=68\"]\nbuild-backend = \"setuptools.build_meta\"\n\n[tool.setuptools.packages.find]\ninclude = [\"app*\"]\nexclude = [\"tests*\", \"scripts*\", \"db*\"]\n\n[tool.pytest.ini_options]\nasyncio_mode = \"auto\"\n",
+    "md5": "7392492ca6901e5ad0f8d13ca8750d81",
+    "validated": true,
+    "validated_at": "2026-12-21T12:12:29Z",
+    "created_at": "2026-12-21T12:12:29Z",
+    "design_fingerprint": "98037e16994e3e6dc71c5d353de10fde"
+  },
+  "0:finally/frontend/app/globals.css": {
+    "content": "/* Base global styles for FinAlly — reset, box-sizing, dark theme. */\n\n*,\n*::before,\n*::after {\n  box-sizing: border-box;\n}\n\n* {\n  margin: 0;\n  padding: 0;\n}\n\nhtml,\nbody {\n  height: 100%;\n}\n\nbody {\n  background-color: #0b1120;\n  color: #e2e8f0;\n  font-family: system-ui, -apple-system, \"Segoe UI\", Roboto, Helvetica, Arial,\n    sans-serif;\n  line-height: 1.5;\n  -webkit-font-smoothing: antialiased;\n  -moz-osx-font-smoothing: grayscale;\n}\n\nh1,\nh2,\nh3,\nh4 {\n  font-weight: 600;\n  line-height: 1.25;\n}\n\na {\n  color: inherit;\n  text-decoration: none;\n}",
+    "md5": "fd42b75b5dca63075517307ad4344610",
+    "validated": true,
+    "validated_at": "2026-12-21T12:12:29Z",
+    "created_at": "2026-12-21T12:12:29Z",
+    "design_fingerprint": "98037e16994e3e6dc71c5d353de10fde"
+  },
+  "0:finally/frontend/app/layout.tsx": {
+    "content": "import type { Metadata } from \"next\";\nimport \"./globals.css\";\n\nexport const metadata: Metadata = {\n  title: \"FinAlly — Portfolio Dashboard\",\n  description: \"FinAlly trading and portfolio dashboard\",\n};\n\nexport default function RootLayout({\n  children,\n}: {\n  children: React.ReactNode;\n}) {\n  return (\n    \u003chtml lang=\"en\"\u003e\n      \u003cbody\u003e{children}\u003c/body\u003e\n    \u003c/html\u003e\n  );\n}",
+    "md5": "9095e6d2fcd0452c9698ad8238b3a8b8",
+    "validated": true,
+    "validated_at": "2026-12-21T12:12:29Z",
+    "created_at": "2026-12-21T12:12:29Z",
+    "design_fingerprint": "98037e16994e3e6dc71c5d353de10fde"
+  },
+  "0:finally/frontend/app/page.tsx": {
+    "content": "export default function Home() {\n  return (\n    \u003cmain\u003e\n      \u003cheader\u003e\n        \u003ch1\u003eFinAlly\u003c/h1\u003e\n      \u003c/header\u003e\n      \u003csection aria-label=\"Account summary\"\u003e\n        \u003cp\u003e\n          Cash: \u003cstrong\u003e$10,000\u003c/strong\u003e\n        \u003c/p\u003e\n      \u003c/section\u003e\n      \u003csection aria-label=\"Stream status\"\u003e\n        \u003cp\u003e\n          \u003cspan aria-hidden=\"true\"\u003e●\u003c/span\u003e Market stream: connecting\n        \u003c/p\u003e\n      \u003c/section\u003e\n    \u003c/main\u003e\n  );\n}",
+    "md5": "a55ec468eede979629201d65cd670b1b",
+    "validated": true,
+    "validated_at": "2026-12-21T12:12:29Z",
+    "created_at": "2026-12-21T12:12:29Z",
+    "design_fingerprint": "98037e16994e3e6dc71c5d353de10fde"
+  },
+  "0:finally/frontend/next.config.js": {
+    "content": "/** @type {import('next').NextConfig} */\nconst nextConfig = {\n  output: 'export',\n  images: {\n    unoptimized: true,\n  },\n};\n\nmodule.exports = nextConfig;",
+    "md5": "72a576572b3ae4fe90e3c968f57a9a98",
+    "validated": true,
+    "validated_at": "2026-12-21T12:12:29Z",
+    "created_at": "2026-12-21T12:12:29Z",
+    "design_fingerprint": "98037e16994e3e6dc71c5d353de10fde"
+  },
+  "0:finally/frontend/package.json": {
+    "content": "{\n  \"name\": \"finally-frontend\",\n  \"version\": \"0.1.0\",\n  \"private\": true,\n  \"scripts\": {\n    \"dev\": \"next dev\",\n    \"build\": \"next build\",\n    \"start\": \"next start\"\n  },\n  \"dependencies\": {\n    \"next\": \"^14.0.0\",\n    \"react\": \"^18.0.0\",\n    \"react-dom\": \"^18.0.0\"\n  },\n  \"devDependencies\": {\n    \"@testing-library/jest-dom\": \"^8.0.0\",\n    \"@testing-library/react\": \"^16.3.3\",\n    \"@types/node\": \"^20.0.0\",\n    \"@types/react\": \"^18.0.0\",\n    \"@types/react-dom\": \"^18.0.0\",\n    \"autoprefixer\": \"^10.7.0\",\n    \"postcss\": \"^8.5.33\",\n    \"tailwindcss\": \"^3.4.19\",\n    \"typescript\": \"^5.0.0\"\n  }\n}\n",
+    "md5": "e7de2e5b965f142ae946b4690503c73e",
+    "validated": true,
+    "validated_at": "2026-12-21T12:12:29Z",
+    "created_at": "2026-12-21T12:12:29Z",
+    "design_fingerprint": "98037e16994e3e6dc71c5d353de10fde"
+  },
+  "0:finally/frontend/tsconfig.json": {
+    "content": "{\n  \"compilerOptions\": {\n    \"target\": \"es5\",\n    \"lib\": [\"dom\", \"dom.iterable\", \"esnext\"],\n    \"allowJs\": false,\n    \"skipLibCheck\": true,\n    \"strict\": true,\n    \"noEmit\": true,\n    \"esModuleInterop\": true,\n    \"module\": \"esnext\",\n    \"moduleResolution\": \"bundler\",\n    \"resolveJsonModule\": true,\n    \"isolatedModules\": true,\n    \"jsx\": \"preserve\",\n    \"incremental\": true,\n    \"plugins\": [\n      {\n        \"name\": \"next\"\n      }\n    ]\n  },\n  \"include\": [\"next-env.d.ts\", \".next/types/**/*.ts\", \"**/*.ts\", \"**/*.tsx\"],\n  \"exclude\": [\"node_modules\"]\n}\n",
+    "md5": "5c4114667a17758ff248410213bede4b",
+    "validated": true,
+    "validated_at": "2026-12-21T12:12:29Z",
+    "created_at": "2026-12-21T12:12:29Z",
+    "design_fingerprint": "98037e16994e3e6dc71c5d353de10fde"
+  }
+}
