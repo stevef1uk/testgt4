@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_at": "2026-12-21T10:36:36Z",
+  "generated_at": "2026-12-21T11:50:23Z",
   "source": "deterministic",
   "confidence": "high",
   "validation": {
@@ -21,7 +21,6 @@
       "finally/db/.gitkeep",
       "finally/Dockerfile",
       "finally/docker-compose.yml",
-      "finally/.env",
       "finally/.env.example",
       "finally/.gitignore",
       "finally/backend/app/main.py",
@@ -150,19 +149,13 @@
           "finally/backend/app/market/stream.py",
           "finally/backend/app/market/poller.py",
           "finally/backend/tests/test_market.py",
-          "finally/backend/uv.lock",
-          "finally/.env"
+          "finally/backend/uv.lock"
         ],
-        "qa_verify_command": "test -f finally/backend/app/market/__init__.py && test -f finally/backend/app/market/base.py && test -f finally/backend/app/market/simulator.py && test -f finally/backend/app/market/massive_client.py && test -f finally/backend/app/market/cache.py && test -f finally/backend/app/market/stream.py && test -f finally/backend/app/market/poller.py && test -f finally/backend/tests/test_market.py && test -f finally/backend/uv.lock && test -f finally/.env && grep -q MASSIVE_API_KEY finally/.env && (cd finally/backend && uv run pytest tests/test_market.py -q)",
+        "qa_verify_command": "test -f finally/backend/app/market/__init__.py && test -f finally/backend/app/market/base.py && test -f finally/backend/app/market/simulator.py && test -f finally/backend/app/market/massive_client.py && test -f finally/backend/app/market/cache.py && test -f finally/backend/app/market/stream.py && test -f finally/backend/app/market/poller.py && test -f finally/backend/tests/test_market.py && test -f finally/backend/uv.lock && (cd finally/backend && uv run pytest tests/test_market.py -q)",
         "depends_on": [
           "project-foundation-support"
         ],
-        "spec_focus": "Core Market Infrastructure",
-        "file_dependencies": {
-          "finally/.env": [
-            "finally/.env.example"
-          ]
-        }
+        "spec_focus": "Core Market Infrastructure"
       },
       {
         "id": "database-portfolio-engine",

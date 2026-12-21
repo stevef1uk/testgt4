@@ -83,7 +83,6 @@ Repository-level and scripts:
 - `finally/Dockerfile`
 - `finally/docker-compose.yml`
 - `finally/.env.example`
-- `finally/.env`
 - `finally/.gitignore`
 - `finally/db/.gitkeep`
 - `finally/scripts/start_mac.sh`
@@ -167,6 +166,8 @@ Phases follow the SPEC delivery contract in dependency order, using the canonica
 Runnable skeleton: FastAPI `uv` project, Next.js static export, SQLite schema and seed, Dockerfile, docker-compose, `.env.example`, start/stop scripts, `/api/health`. Owned by the two Phase 1 phase IDs above.
 
 ### Core Market Infrastructure (`core-market-infrastructure`)
+
+
 `MarketDataProvider`, GBM simulator, Massive REST client, `PriceCache`, background poller, and `GET /api/stream/prices` SSE.
 
 ### Database & Portfolio Engine (`database-portfolio-engine`)
@@ -235,11 +236,8 @@ delivery_phases:
       - finally/backend/app/market/poller.py
       - finally/backend/tests/test_market.py
       - finally/backend/uv.lock
-      - finally/.env
-    qa_verify_command: 'test -f finally/backend/app/market/__init__.py && test -f finally/backend/app/market/base.py && test -f finally/backend/app/market/simulator.py && test -f finally/backend/app/market/massive_client.py && test -f finally/backend/app/market/cache.py && test -f finally/backend/app/market/stream.py && test -f finally/backend/app/market/poller.py && test -f finally/backend/tests/test_market.py && test -f finally/backend/uv.lock && test -f finally/.env && grep -q MASSIVE_API_KEY finally/.env && (cd finally/backend && uv run pytest tests/test_market.py -q)'
+    qa_verify_command: 'test -f finally/backend/app/market/__init__.py && test -f finally/backend/app/market/base.py && test -f finally/backend/app/market/simulator.py && test -f finally/backend/app/market/massive_client.py && test -f finally/backend/app/market/cache.py && test -f finally/backend/app/market/stream.py && test -f finally/backend/app/market/poller.py && test -f finally/backend/tests/test_market.py && test -f finally/backend/uv.lock && (cd finally/backend && uv run pytest tests/test_market.py -q)'
     depends_on: [project-foundation-support]
-    file_dependencies:
-      finally/.env: [finally/.env.example]
   - id: database-portfolio-engine
     title: "Database & Portfolio Engine"
     spec_focus: "Database & Portfolio Engine"
@@ -344,7 +342,7 @@ FastAPI `uv` project with `create_app(...) -> FastAPI` in `finally/backend/app/m
 SQLite schema in `finally/backend/app/db/schema.sql` and lazy seed in `finally/backend/app/db/seed.py` (user `default` with cash `10000.0`, ten watchlist tickers). Two-stage `finally/Dockerfile`, `finally/docker-compose.yml`, `finally/.env.example`, macOS start and stop scripts, and `finally/db/.gitkeep`.
 
 ### core-market-infrastructure
-`MarketDataProvider` in `finally/backend/app/market/base.py`; GBM simulator; Massive REST client; shared `PriceCache`; background poller; `GET /api/stream/prices` SSE emitting named `event: price` frames and unnamed `data:` frames. Also owns the seeded runtime environment file `finally/.env` (copied from `finally/.env.example`), which selects the market provider through `MASSIVE_API_KEY`.
+`MarketDataProvider` in `finally/backend/app/market/base.py`; GBM simulator; Massive REST client; shared `PriceCache`; background poller; `GET /api/stream/prices` SSE emitting named `event: price` frames and unnamed `data:` frames.
 
 ### database-portfolio-engine
 Repository CRUD for all six tables. Market-order trade engine with zero fees, weighted average cost, and no short selling; invalid trades return 4xx and leave state unchanged. Snapshots every 30s and after each trade. Routes `GET /api/portfolio`, `POST /api/portfolio/trade`, `GET /api/portfolio/history`.
@@ -385,6 +383,10 @@ Full-suite verification command:
 
 ## Docker & Deployment
 
+### Base images and stage contract
+
+
+
 The application ships as a single container built by `finally/Dockerfile`, a two-stage build that keeps Node tooling out of the runtime image.
 
 - **Stage 1 (frontend builder): `node:20-slim`.** Copies `finally/frontend/package.json` and the lockfile, runs `npm install --ignore-scripts`, copies the frontend source (`finally/frontend/app`, `finally/frontend/components`, `finally/frontend/next.config.js`, `finally/frontend/tsconfig.json`, `finally/frontend/next-env.d.ts`), and runs `npm run build`. The build writes the static export to `finally/frontend/out/`, which is the only artifact handed to Stage 2.
@@ -394,11 +396,11 @@ The application ships as a single container built by `finally/Dockerfile`, a two
 - Definitive Docker contract (required, not narrative): base images are node:20-slim for the frontend builder stage and python:3.12-slim for the runtime stage. Multi-stage build steps are, in order, Stage 1 installs npm dependencies and runs npm run build to write the static export, then Stage 2 installs uv, runs uv sync, copies the backend app and the static export, and sets FRONTEND_OUT_DIR. Exposed port is 8010 (EXPOSE 8010). The CMD directive is uvicorn app.main:app --host 0.0.0.0 --port 8010, identical to the verbatim SPEC launch command.
 - Mandatory Docker acceptance, stated as requirements: base images node:20-slim (frontend builder) and python:3.12-slim (runtime); multi-stage steps are npm install --ignore-scripts plus npm run build in Stage 1, then uv sync and copy of the backend app and static export in Stage 2; EXPOSE 8010; final server CMD is the verbatim SPEC launch command uvicorn app.main:app --host 0.0.0.0 --port 8010.
 - **Persistence:** SQLite lives under `/app/db`, mapped to the named volume `finally-data` (`-v finally-data:/app/db`). The host-side placeholder directory `finally/db/` holds `finally/db/.gitkeep` so the path exists in the repository. Deleting the volume resets the database; the lazy `init_db` call recreates the schema and seeds the default user and ten tickers on the next start.
-- **Environment:** configuration comes from the env file passed via `--env-file` (template `finally/.env.example`, seeded into `finally/.env`). Recognised variables are `MASSIVE_API_KEY`, `OPENROUTER_API_KEY`, `LLM_MOCK`, and `FRONTEND_OUT_DIR`. An empty `MASSIVE_API_KEY` selects the GBM simulator.
+- **Environment:** configuration comes from the env file passed via `--env-file` (template `finally/.env.example`, copied by the operator to a local uncommitted env file). Recognised variables are `MASSIVE_API_KEY`, `OPENROUTER_API_KEY`, `LLM_MOCK`, and `FRONTEND_OUT_DIR`. An empty `MASSIVE_API_KEY` selects the GBM simulator.
 - **Compose:** `finally/docker-compose.yml` defines the single `finally` service, builds from `finally/Dockerfile`, publishes `8010:8010`, mounts the `finally-data` volume at `/app/db`, and reads the env file supplied at launch. The test harness in `finally/test/docker-compose.test.yml` reuses the same image with a separate volume so the E2E run starts from a fresh database.
 - **Host scripts:** `finally/scripts/start_mac.sh` and `finally/scripts/stop_mac.sh` (macOS) and `finally/scripts/start_windows.ps1` and `finally/scripts/stop_windows.ps1` (Windows) build and run the container with the same volume and port mapping and stop it cleanly.
 - **Health:** `GET /api/health` returns `{"status": "ok"}` and is the readiness probe used by the scripts and the Docker healthcheck.
-- **Ignored files:** `finally/.gitignore` excludes the local .env secrets file, `finally/db/finally.db`, `finally/frontend/out/`, `finally/frontend/node_modules/`, and `finally/backend/.venv/` so secrets and build outputs are never committed.
+- **Ignored files:** `finally/.gitignore` excludes the operator-local env file created by copying `finally/.env.example`. That local file has no delivered path, no phase owner, and no `required_files` entry, so it is never committed. The same ignore list covers `finally/db/finally.db`, `finally/frontend/out/`, `finally/frontend/node_modules/`, and `finally/backend/.venv/` so secrets and build outputs are never committed.
 
 
 
@@ -420,7 +422,7 @@ RUN npm run build
 
 # Stage 2: runtime (python:3.12-slim)
 FROM python:3.12-slim AS runtime
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+RUN pip install --no-cache-dir uv
 WORKDIR /app
 COPY finally/backend/pyproject.toml finally/backend/uv.lock ./
 RUN uv sync --frozen --no-dev
