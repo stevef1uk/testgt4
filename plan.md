@@ -6,17 +6,19 @@ Phase dependencies: `project-foundation` has `depends_on: []`. No active-phase f
 
 ## Bead map
 
-Ordering: unresolved beads first (in progress, then open), then the closed and already-green bead. `Depends on:` lists only edges between active-phase files.
+Ordering: unresolved beads first (in progress, then open), then the closed and already-green beads. `Depends on:` lists only edges between active-phase files.
 
 ### fin-ykj: finally/backend/app/main.py
 - Scope: `create_app(...) -> FastAPI` plus module-level `app = create_app()` so `uvicorn app.main:app` resolves.
 - Architecture: entrypoint wiring steps 1, 5 and 6 (environment config, router registration, static export mount). Steps 2 to 4 are deferred.
-- Interfaces: `GET /api/health` returns `{"status": "ok"}`; `GET /` serves `frontend/out/index.html` from `FRONTEND_OUT_DIR` or `parents[2] / "frontend" / "out"`, and returns HTTP 503 with a diagnostic body when the export is missing.
+- Interfaces: `GET /api/health` returns `{"status": "ok"}`. `GET /` serves `index.html` from `FRONTEND_OUT_DIR` or `parents[2] / "frontend" / "out"`. When `index.html` is missing, `GET /` returns HTTP 503 with a diagnostic body naming the missing path. It never returns a placeholder page.
 - Depends on: `<none>` (stdlib and FastAPI only).
 - Consumed by: `finally/backend/tests/test_health.py`.
 - Acceptance:
   - `uv run python -c "import app.main"` succeeds.
-  - `/api/health` returns HTTP 200 with `{"status": "ok"}`.
+  - `GET /api/health` returns HTTP 200 with `{"status": "ok"}`.
+  - With `FRONTEND_OUT_DIR` pointing at a temp directory containing `index.html` (body `<html>FinAlly</html>`), `GET /` returns HTTP 200 and the response body equals the file contents.
+  - With `FRONTEND_OUT_DIR` pointing at a temp directory with no `index.html`, `GET /` returns HTTP 503 and the body is a diagnostic that names the missing `index.html` path. The body is not an HTML placeholder page.
   - The module imports no `app.db` or `app.market` code.
 - Verify: `cd finally/backend && uv sync && uv run python -c "import app.main"`
 
@@ -39,7 +41,7 @@ Ordering: unresolved beads first (in progress, then open), then the closed and a
 - Consumed by: the `npm run build` gate.
 - Acceptance:
   - `output` is `'export'`.
-  - `npm run build` succeeds.
+  - `npm run build` succeeds and produces `finally/frontend/out/index.html`.
 - Verify: `cd finally/frontend && npm install --ignore-scripts && npm run build`
 
 ### fin-brs: finally/frontend/app/layout.tsx
@@ -103,15 +105,17 @@ Ordering: unresolved beads first (in progress, then open), then the closed and a
 - Verify: `cd finally/backend && uv sync`
 
 ### fin-lbx: finally/backend/tests/test_health.py
-- Scope: pytest module asserting `GET /api/health` returns HTTP 200 and `{"status": "ok"}`.
+- Scope: pytest module covering `GET /api/health` and the `GET /` static-serving contract.
 - Architecture: unit tests, `test_health.py`.
 - Interfaces: test functions only.
 - Depends on: `finally/backend/app/main.py` (fin-ykj).
 - Consumed by: the phase gate `uv run pytest tests/test_health.py -q`.
-- Status: bead fin-lbx is closed and the file exists on disk (6330 bytes). Per planning rules, coverage is satisfied by the closed bead; it is not reopened or duplicated here.
+- Status: bead fin-lbx is closed and the file exists on disk. Per planning rules, coverage is satisfied by the closed bead. It is not reopened or duplicated here. If the `GET /` assertions below are missing from the file, the sync reopens this bead.
 - Acceptance:
   - Uses `app.main.create_app` or `app.main.app` with a test client.
-  - Asserts status 200 and body `{"status": "ok"}`.
+  - Asserts `GET /api/health` returns status 200 and body `{"status": "ok"}`.
+  - Asserts `GET /` returns status 200 and the file contents when `index.html` exists in the configured `FRONTEND_OUT_DIR`.
+  - Asserts `GET /` returns status 503 with a diagnostic naming the missing `index.html` when the export directory has no `index.html`.
   - Imports no database or market module.
 - Verify: `cd finally/backend && uv run pytest tests/test_health.py -q`
 
