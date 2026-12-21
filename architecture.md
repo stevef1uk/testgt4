@@ -146,9 +146,9 @@ Canonical routes (verbatim from SPEC):
 | POST | `/api/watchlist` | Add a ticker: `{ticker}` |
 | DELETE | `/api/watchlist/{ticker}` | Remove a ticker |
 | POST | `/api/chat` | Send a message, receive complete JSON response (message + executed actions) |
+| GET | `/api/health` | Read-only health check (for Docker/deployment) |
 
 Chat response contract (`finally/backend/app/api/schemas.py`, `ChatResponse`): `{"reply": str, "actions": [{"type": "trade"|"watchlist", "ok": bool, "detail": str, "ticker": str, "side": str|null, "quantity": int|null}]}`. Request contract: `{"message": str}` with optional `history`.
-| GET | `/api/health` | Read-only health check (for Docker/deployment) |
 
 Entrypoint wiring (`finally/backend/app/main.py`, `def create_app(...) -> FastAPI`):
 1. Resolve config from environment (`MASSIVE_API_KEY`, `LLM_MOCK`, `OPENROUTER_API_KEY`, `FRONTEND_OUT_DIR`).
