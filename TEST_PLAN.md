@@ -18,31 +18,37 @@ Assertions:
 - export response contains exported markup and no placeholder text
 
 ### project-foundation-support
-Requirement: SQLite schema creates the six SPEC tables; lazy seed inserts user default with cash_balance 10000.0 and ten default watchlist tickers without duplicating rows on re-run.
+Requirement: SQLite schema creates the six SPEC tables; lazy seed inserts user default with cash_balance 10000.0 and ten default watchlist tickers without duplicating rows on re-run; Dockerfile, docker-compose.yml, .env.example, start/stop scripts, next-env.d.ts, and db/.gitkeep exist with the SPEC-specified contents.
 Level: unit
 Test file: finally/backend/tests/test_schema.py
 Bead ID: fin-eg2
 Phase: project-foundation-support
 Scenarios:
-- schema.sql applies to an empty SQLite database and creates all six tables
-- re-applying schema.sql is idempotent
-- seed inserts default user and AAPL, GOOGL, MSFT, AMZN, TSLA, NVDA, META, JPM, V, NFLX
+- schema.sql applies to an empty SQLite database via the sqlite3 module and creates all six SPEC tables
+- re-applying schema.sql is idempotent (CREATE ... IF NOT EXISTS)
+- seed inserts user default and the ten default tickers AAPL, GOOGL, MSFT, AMZN, TSLA, NVDA, META, JPM, V, NFLX
 - second seed run leaves row counts unchanged
-- test reads schema.sql via sqlite3 and does not import connection.py
-- finally/Dockerfile (static text check) has stage 1 FROM node:20-slim named frontend-builder and stage 2 FROM python:3.12-slim
-- Dockerfile copies the export with COPY --from=frontend-builder into /app/frontend/out
-- Dockerfile declares EXPOSE 8010 and ENTRYPOINT uvicorn app.main:app --host 0.0.0.0 --port 8010 with no separate CMD
-- Dockerfile runs uv sync --no-dev and sets PATH to /app/backend/.venv/bin
+- test_schema.py reads schema.sql directly and does not import finally/backend/app/db/connection.py
+- seed.py does not import finally/backend/app/db/connection.py (architecture.md:361)
+- finally/Dockerfile (static text check): stage 1 FROM node:20-slim AS frontend-builder; stage 2 FROM python:3.12-slim
+- finally/Dockerfile copies the export with COPY --from=frontend-builder into /app/frontend/out
+- finally/Dockerfile runs uv sync --no-dev, sets PATH to /app/backend/.venv/bin, declares EXPOSE 8010, and uses ENTRYPOINT uvicorn app.main:app --host 0.0.0.0 --port 8010 with no separate CMD
 - finally/docker-compose.yml publishes 8010:8010 and mounts the finally-data volume at /app/db
-- finally/.env.example lists MASSIVE_API_KEY, LLM_MOCK, and OPENROUTER_API_KEY with empty or placeholder values only, no real secrets
-- finally/scripts/start_mac.sh and stop_mac.sh exist and reference port 8010 and docker compose
+- finally/.env.example lists MASSIVE_API_KEY, LLM_MOCK, OPENROUTER_API_KEY, and FRONTEND_OUT_DIR with empty or placeholder values only, no real secrets
+- finally/scripts/start_mac.sh and finally/scripts/stop_mac.sh exist, pass bash -n, and reference port 8010 and docker compose
 - finally/db/.gitkeep exists as the host volume placeholder
-- finally/frontend/next-env.d.ts exists after npm run build (generated tool output, not handwritten)
+- finally/frontend/next-env.d.ts exists after npm run build and is generated tool output, not handwritten
 Assertions:
 - table name set equals the six SPEC tables
 - users_profile row id default has cash_balance 10000.0
 - watchlist tickers equal the ten default symbols
 - row counts unchanged after reseed
+- seed.py and test_schema.py contain no import of connection.py
+- Dockerfile text contains the exact FROM, COPY --from, EXPOSE, ENTRYPOINT, uv sync --no-dev, and PATH lines
+- docker-compose.yml contains 8010:8010 and finally-data:/app/db
+- .env.example contains each of the four variable names and no non-placeholder secret values
+- start_mac.sh and stop_mac.sh contain port 8010 and docker compose
+- finally/db/.gitkeep exists and next-env.d.ts exists after build
 
 ### core-market-infrastructure
 Requirement: MarketDataProvider interface with GBM simulator, Massive REST parser, shared PriceCache, and background poller; GET /api/stream/prices emits named event: price frames and data: lines.
@@ -75,7 +81,7 @@ Scenarios:
 - selling more than owned is rejected
 - buy exceeding cash is rejected
 - snapshot records total_value = cash + sum(quantity * price)
-- API routes in finally/backend/tests/test_portfolio_api.py return 200, 4xx, and history shapes
+- API routes return 200, 4xx, and history shapes
 Assertions:
 - cash and avg_cost match hand-computed values
 - rejected trades leave cash and positions unchanged
