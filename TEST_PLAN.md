@@ -104,21 +104,26 @@ Assertions:
 
 ### project-foundation-support
 
-Requirement: `finally/backend/app/db/schema.sql` defines the six SPEC tables (`users_profile`, `watchlist`, `positions`, `trades`, `portfolio_snapshots`, `chat_messages`) with every SPEC column, default and constraint, and `finally/backend/app/db/seed.py` seeds user `default` with cash `10000.0` and the ten watchlist tickers (docs/specs/database-and-portfolio.md §2–§3; architecture.md "Requirements / project-foundation-support"; plan.md beads fin-oip, fin-8ho, fin-eg2).
+Requirement: `finally/backend/app/db/schema.sql` defines the six SPEC tables (`users_profile`, `watchlist`, `positions`, `trades`, `portfolio_snapshots`, `chat_messages`) with every SPEC column, default and constraint, and `finally/backend/app/db/seed.py` seeds user `default` with cash `10000.0` and the ten watchlist tickers; both files use only the Python standard library `sqlite3` and `seed.py` never imports `app.db.connection` (docs/specs/database-and-portfolio.md §2–§3; architecture.md "Requirements / project-foundation-support" phase note; plan.md beads fin-oip, fin-8ho, fin-eg2).
 Level: unit
 Test file: finally/backend/tests/test_schema.py
 Bead ID: fin-eg2
 Phase: project-foundation-support
 Scenarios:
-- Executing `schema.sql` directly through stdlib `sqlite3.connect(":memory:")` (no import of `app.db.connection`, which is delivered by a later phase) creates all six tables; re-executing is idempotent (`CREATE TABLE IF NOT EXISTS`).
+- Executing `schema.sql` directly through stdlib `sqlite3.connect(":memory:")` (no import of `app.db.connection`, which is delivered by a later phase) creates all six tables; re-executing the same `schema.sql` on the same connection is idempotent (no error, table set unchanged, `CREATE TABLE IF NOT EXISTS`).
 - Required columns and defaults exist: `users_profile(id default "default", cash_balance default 10000.0, created_at)`, `watchlist(id, user_id default "default", ticker, added_at)`, `positions(id, user_id, ticker, quantity, avg_cost, updated_at)`, `trades(id, user_id, ticker, side, quantity, price, executed_at)`, `portfolio_snapshots(id, user_id, total_value, recorded_at)`, `chat_messages(id, user_id, role, content, actions, created_at)`.
+- Native schema defaults are pinned: `users_profile.id` defaults to `'default'` and `users_profile.cash_balance` defaults to `10000.0`, so an insert omitting those columns yields `id == 'default'` and `cash_balance == 10000.0`.
 - Constraints: `watchlist` and `positions` enforce `UNIQUE(user_id, ticker)`; a duplicate `(default, 'AAPL')` insert raises `sqlite3.IntegrityError`, while the same ticker for a different `user_id` is accepted (cross-user rows allowed).
+- `seed.py` imports only the standard library (`sqlite3`, stdlib helpers) and does not import `app.db.connection` or any `app.db` module (verified by an AST/source import scan of `seed.py`); it operates on a caller-supplied `sqlite3.Connection`.
 - `seed.py` inserts exactly one `users_profile` row `id="default"` with `cash_balance == 10000.0` and exactly ten `watchlist` rows for `user_id="default"`: AAPL, GOOGL, MSFT, AMZN, TSLA, NVDA, META, JPM, V, NFLX — no extras.
 - Re-running seed is idempotent: row counts and the `10000.0` balance are unchanged.
 Assertions:
 - Table-name set from `sqlite_master` equals the six SPEC table names.
-- `PRAGMA table_info(<table>)` for each table contains every SPEC column listed above; `dflt_value` is `"default"` for `user_id` and `10000.0` for `users_profile.cash_balance`; `trades.side` and `chat_messages.role`/`content`/`actions` columns are present.
+- `PRAGMA table_info(<table>)` for each table contains every SPEC column listed above; `dflt_value` is `'default'` for `users_profile.id` and for every `user_id` column, and `10000.0` for `users_profile.cash_balance`; `trades.side` and `chat_messages.role`/`content`/`actions` columns are present.
+- Executing `schema.sql` a second time on the same `:memory:` connection raises nothing and the table-name set is unchanged (explicit idempotent re-execution assertion).
+- Inserting a `users_profile` row with `id` and `cash_balance` omitted and reading it back yields `id == 'default'` and `cash_balance == 10000.0`.
 - `sqlite3.IntegrityError` raised on a second `(default, 'AAPL')` watchlist insert and on a duplicate `(default, 'AAPL')` positions insert; inserting `(other_user, 'AAPL')` into both tables succeeds.
+- Source/AST scan of `finally/backend/app/db/seed.py` finds `import sqlite3` and no import of `app.db.connection` (or any `connection` module under `app.db`); `test_schema.py` likewise imports `sqlite3` directly, not `app.db.connection`.
 - Seed result: one profile with `cash_balance == 10000.0` and the exact ten-ticker set for user `default`.
 - Second seed call leaves profile count 1, watchlist count 10 and cash `10000.0`.
 
@@ -131,11 +136,15 @@ Test file: finally/backend/tests/test_schema.py
 Bead ID: fin-eg2
 Phase: project-foundation-support
 Scenarios:
-- `finally/Dockerfile` names both base images, runs the frontend build in Stage 1, copies the export into `/app/frontend/out` in Stage 2, and ends with the verbatim SPEC launch command.
-- Build inputs are paths that exist in this phase (`frontend/` tree, `backend/pyproject.toml` + `uv.lock` + `app/`), and there is no placeholder/sleep stub command.
+- Stage 1 is exactly `FROM node:20-slim AS frontend-builder`, `WORKDIR /build/finally/frontend`, `COPY finally/frontend/ ./`, then `RUN npm install --ignore-scripts && npm run build`; the frontend source tree is copied as a directory (no later-phase component path named as a COPY input).
+- Stage 2 starts from `FROM python:3.12-slim`, runs `pip install --no-cache-dir uv`, `WORKDIR /app/backend`, copies `finally/backend/pyproject.toml finally/backend/uv.lock ./` and `COPY finally/backend/app ./app`, runs `uv sync --no-dev`, and copies the export with `COPY --from=frontend-builder /build/finally/frontend/out /app/frontend/out`.
+- Image tail sets `ENV PATH="/app/backend/.venv/bin:${PATH}"`, `EXPOSE 8010`, and `ENTRYPOINT ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8010"]` verbatim — no separate `CMD`, and no `RUN mkdir -p /app/db` line.
+- Build inputs are paths that exist in this phase (`finally/frontend/` tree, `finally/backend/pyproject.toml` + `finally/backend/uv.lock` + `finally/backend/app/`), and there is no placeholder/sleep stub command.
 Assertions:
-- Dockerfile text contains `node:20-slim`, `python:3.12-slim`, `uv sync`/`uv.lock`, `/app/frontend/out`, `EXPOSE 8010`, and `uvicorn app.main:app --host 0.0.0.0 --port 8010`.
-- Dockerfile declares two stages (`FROM` twice) and no sleep/tail stub entrypoint.
+- Dockerfile text contains `FROM node:20-slim AS frontend-builder`, `WORKDIR /build/finally/frontend`, `COPY finally/frontend/ ./`, `RUN npm install --ignore-scripts && npm run build`, `FROM python:3.12-slim`, `WORKDIR /app/backend`, `uv sync --no-dev`, `COPY --from=frontend-builder /build/finally/frontend/out /app/frontend/out`, `ENV PATH="/app/backend/.venv/bin:${PATH}"`, `EXPOSE 8010`, and `ENTRYPOINT ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8010"]`.
+- The pinned ordered sequence holds: index of `FROM node:20-slim AS frontend-builder` < `WORKDIR /build/finally/frontend` < `COPY finally/frontend/ ./` < `RUN npm install --ignore-scripts && npm run build` < `FROM python:3.12-slim` < `COPY --from=frontend-builder /build/finally/frontend/out /app/frontend/out` < `ENV PATH` < `EXPOSE 8010` < `ENTRYPOINT [...]`.
+- Dockerfile has no line starting `CMD` and no substring `mkdir -p /app/db`; there is no sleep/tail stub entrypoint.
+- Dockerfile declares two stages (exactly two `FROM` instructions) and the `COPY finally/frontend/ ./` input enumerates no later-phase component path.
 
 
 ### project-foundation-support
@@ -146,10 +155,11 @@ Test file: finally/backend/tests/test_schema.py
 Bead ID: fin-eg2
 Phase: project-foundation-support
 Scenarios:
-- Compose file defines the app service with build context `.`, port mapping `8010:8010`, volume mount `finally-data:/app/db`, and `.env` env file.
-- The named volume `finally-data` is declared at top level.
+- Compose file defines exactly one app service built from `dockerfile: finally/Dockerfile` with build context `.`, port mapping `8010:8010`, volume mount `finally-data:/app/db`, and `env_file: .env`.
+- The named volume `finally-data` is declared at top level; there is no `playwright`/`test` service and no `command:` override of the image `ENTRYPOINT` (the file is the SPEC app wrapper, not the Playwright harness).
 Assertions:
-- Compose text contains `8010:8010`, `finally-data:/app/db`, `.env`, a build context of `.`, and a top-level `finally-data` volume declaration.
+- Compose text has build `context: .` and `dockerfile: finally/Dockerfile`, port `8010:8010`, volume `finally-data:/app/db`, `env_file` referencing `.env`, and a top-level `volumes` declaring `finally-data`.
+- No service is named/typed `playwright` or `test`, no `command:` key overrides the container entrypoint, and the text contains no `npx playwright test` / `playwright-go-test` harness command.
 
 
 ### project-foundation-support
@@ -175,11 +185,14 @@ Test file: finally/backend/tests/test_schema.py
 Bead ID: fin-eg2
 Phase: project-foundation-support
 Scenarios:
-- `start_mac.sh` passes `bash -n`, contains the SPEC run arguments (`finally-data:/app/db`, `-p 8010:8010`, `--env-file .env`, image `finally`), a `frontend/out/index.html` build check, and the `http://localhost:8010` URL output.
-- `start_mac.sh` does not overwrite non-empty caller environment variables from `.env` and forwards overrides with `-e`.
+- `start_mac.sh` passes `bash -n` and contains the exact SPEC run command `docker run -v finally-data:/app/db -p 8010:8010 --env-file .env finally` as its launch path.
+- Build-on-missing behaviour: builds the `finally` image when needed (guarded `docker build` / image-presence check using `finally/Dockerfile`) and builds the frontend static export `(cd frontend && npm run build)` when `frontend/out/index.html` is missing.
+- Preserves caller-exported env vars (`OPENROUTER_API_KEY`, `LLM_MOCK`, `MASSIVE_API_KEY`) so `.env`/`--env-file` placeholders never override non-empty exported values, and forwards those overrides to `docker run` via `-e`.
+- Prints `http://localhost:8010` and is idempotent on repeat runs.
 Assertions:
 - Script compiles under `bash -n` (subprocess exit 0) and is executable.
-- Script text contains the SPEC docker run arguments and env-preservation logic.
+- Script text contains `finally-data:/app/db`, `-p 8010:8010`, `--env-file .env`, image `finally`, and `http://localhost:8010`.
+- Script text contains a `frontend/out/index.html` existence check plus `npm run build` fallback, a `docker build`/image-presence guard, caller env preservation (save/restore of non-empty exported vars), and `-e` forwarding of overridden vars to `docker run`.
 
 
 ### project-foundation-support
@@ -190,11 +203,11 @@ Test file: finally/backend/tests/test_schema.py
 Bead ID: fin-eg2
 Phase: project-foundation-support
 Scenarios:
-- `stop_mac.sh` passes `bash -n`, contains container stop/removal commands, and never calls `docker volume rm` or otherwise removes `finally-data`.
-- Re-running the stop command path is tolerant of an already-absent container (guarded/no-op branch present).
+- `stop_mac.sh` stops and removes the running `finally` container, never deletes the `finally-data` volume, and exits cleanly on repeat runs when no container is running (guarded/no-op branch).
 Assertions:
 - Script compiles under `bash -n` (subprocess exit 0) and is executable.
-- Script text contains a container stop/remove command and no `volume rm` / `finally-data` removal.
+- Script text contains container stop/removal commands (e.g. `docker stop`/`docker rm -f` on the `finally` container) and never contains `docker volume rm` or otherwise removes `finally-data`.
+- Re-running the stop path with an already-absent container exits 0 (idempotent), and the volume-preservation rule is asserted (no `volume rm`/volume prune of `finally-data` in the text).
 
 
 ### project-foundation-support
