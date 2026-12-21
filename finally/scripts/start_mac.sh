@@ -50,6 +50,7 @@ fi
 
 # SPEC run command (with any -e overrides injected before the image name).
 docker run -d \
+  --name finally \
   -v finally-data:/app/db \
   -p 8010:8010 \
   --env-file .env \

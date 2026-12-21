@@ -3,14 +3,16 @@
 services:
   finally:
     build:
-      context: .
+      context: ..
       dockerfile: finally/Dockerfile
     image: finally
     ports:
       - "8010:8010"
     volumes:
       - finally-data:/app/db
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
 
 volumes:
   finally-data:
