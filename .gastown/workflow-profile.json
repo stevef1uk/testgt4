@@ -33,6 +33,7 @@
       "finally/backend/uv.lock",
       "finally/backend/app/api/routes_portfolio.py",
       "finally/backend/app/api/routes_watchlist.py",
+      "finally/backend/app/api/routes_stream.py",
       "finally/backend/app/api/routes_chat.py",
       "finally/backend/app/db/connection.py",
       "finally/backend/app/db/schema.sql",
@@ -159,14 +160,28 @@
           "finally/backend/app/market/cache.py",
           "finally/backend/app/market/stream.py",
           "finally/backend/app/market/poller.py",
+          "finally/backend/app/api/routes_stream.py",
           "finally/backend/tests/test_market.py",
           "finally/backend/uv.lock"
         ],
-        "qa_verify_command": "test -f finally/backend/app/market/__init__.py && test -f finally/backend/app/market/base.py && test -f finally/backend/app/market/simulator.py && test -f finally/backend/app/market/massive_client.py && test -f finally/backend/app/market/cache.py && test -f finally/backend/app/market/stream.py && test -f finally/backend/app/market/poller.py && test -f finally/backend/tests/test_market.py && test -f finally/backend/uv.lock && (cd finally/backend && uv run pytest tests/test_market.py -q)",
+        "qa_verify_command": "test -f finally/backend/app/market/__init__.py && test -f finally/backend/app/market/base.py && test -f finally/backend/app/market/simulator.py && test -f finally/backend/app/market/massive_client.py && test -f finally/backend/app/market/cache.py && test -f finally/backend/app/market/stream.py && test -f finally/backend/app/market/poller.py && test -f finally/backend/tests/test_market.py && test -f finally/backend/uv.lock && test -f finally/backend/app/api/routes_stream.py && (cd finally/backend && uv run pytest tests/test_market.py -q)",
         "depends_on": [
           "project-foundation-support"
         ],
-        "spec_focus": "Core Market Infrastructure"
+        "spec_focus": "Core Market Infrastructure",
+        "file_dependencies": {
+          "finally/backend/app/api/routes_stream.py": [
+            "finally/backend/app/market/stream.py",
+            "finally/backend/app/market/cache.py"
+          ],
+          "finally/backend/app/market/__init__.py": [
+            "finally/backend/app/market/base.py",
+            "finally/backend/app/market/simulator.py",
+            "finally/backend/app/market/massive_client.py",
+            "finally/backend/app/market/poller.py",
+            "finally/backend/app/market/cache.py"
+          ]
+        }
       },
       {
         "id": "database-portfolio-engine",

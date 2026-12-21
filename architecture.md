@@ -26,6 +26,7 @@ Backend files:
 - `finally/backend/app/api/schemas.py`
 - `finally/backend/app/api/routes_portfolio.py`
 - `finally/backend/app/api/routes_watchlist.py`
+- `finally/backend/app/api/routes_stream.py`
 - `finally/backend/app/api/routes_chat.py`
 - `finally/backend/app/db/__init__.py`
 - `finally/backend/app/db/connection.py`
@@ -125,6 +126,8 @@ E2E harness files:
 | `finally/backend/app/market/massive_client.py` | `class MassiveProvider(MarketDataProvider)` | GBM math |
 | `finally/backend/app/market/stream.py` | `def price_event_stream(cache) -> AsyncIterator[str]` | Routing |
 | `finally/backend/app/market/poller.py` | `async def run_market_task(provider, cache)`, 30s snapshot loop helper | Routes |
+| `finally/backend/app/market/__init__.py` | `def select_provider(cache, env) -> MarketDataProvider` (returns `MassiveProvider` when `MASSIVE_API_KEY` is non-empty, else `SimulatorProvider`) | Routes, FastAPI startup wiring |
+| `finally/backend/app/api/routes_stream.py` | `router` (FastAPI `APIRouter`) with `GET /api/stream/prices` returning `StreamingResponse(price_event_stream(cache), media_type="text/event-stream")`; cache read from `request.app.state.price_cache` | GBM math, provider logic |
 | `finally/backend/app/db/connection.py` | `def get_connection(path) -> sqlite3.Connection`, `def init_db(path) -> None` | Business rules |
 | `finally/backend/app/portfolio/repository.py` | CRUD functions for profile, positions, trades, snapshots, watchlist, chat messages | Validation |
 | `finally/backend/app/portfolio/engine.py` | `def execute_trade(repo, cache, ticker, quantity, side) -> TradeResult` | SQL statements |
@@ -154,9 +157,9 @@ Chat response contract (`finally/backend/app/api/schemas.py`, `ChatResponse`): `
 Entrypoint wiring (`finally/backend/app/main.py`, `def create_app(...) -> FastAPI`):
 1. Resolve config from environment (`MASSIVE_API_KEY`, `LLM_MOCK`, `OPENROUTER_API_KEY`, `FRONTEND_OUT_DIR`).
 2. Call `init_db` at startup: DEFERRED. `finally/backend/app/main.py` is owned by `project-foundation` and must not import `app.db` there. No phase's `required_files` assigns startup `init_db` wiring, so `database-portfolio-engine` and `core-market-infrastructure` do not wire it; it is added only by the later SPEC-designated phase that owns startup integration, as a lazy import inside the startup hook (see Delivery phases).
-3. Provider selection (`PriceCache` construction and Massive-vs-simulator choice from `MASSIVE_API_KEY`): DEFERRED from `core-market-infrastructure`. That phase delivers only the `finally/backend/app/market/` modules and tests listed in its `required_files`; `finally/backend/app/main.py` is not in its scope, and `project-foundation` does not import `app.market`.
-4. Background market task and 30s snapshot task on app startup: DEFERRED. Neither `core-market-infrastructure` nor `database-portfolio-engine` owns `finally/backend/app/main.py` wiring; the startup hooks are added only by the later SPEC-designated phase that owns runtime startup integration, using lazy imports, and never as an amendment to a completed phase.
-5. Register routers from `finally/backend/app/api/__init__.py`.
+3. Provider selection (`PriceCache` construction and Massive-vs-simulator choice from `MASSIVE_API_KEY`): owned by `core-market-infrastructure`: `finally/backend/app/market/__init__.py` exports `select_provider(cache, env)`, and `create_app` creates one `PriceCache` in `app.state.price_cache` and selects `MassiveProvider` when `MASSIVE_API_KEY` is non-empty, otherwise `SimulatorProvider`. That phase amends the existing `finally/backend/app/main.py` with lazy imports inside the lifespan hook only; `project-foundation` itself imports no `app.market` module, so its import check is unaffected.
+4. Background market task and 30s snapshot task on app startup: owned by `core-market-infrastructure`: the FastAPI lifespan hook in `finally/backend/app/main.py` lazily imports `app.market.poller`, calls `asyncio.create_task(run_market_task(provider, cache))` on startup, and stops the provider on shutdown. The 30s snapshot task is not wired by this phase; `database-portfolio-engine` owns `record_snapshot` but not `finally/backend/app/main.py` startup wiring.
+5. Register routers from `finally/backend/app/api/__init__.py`; `core-market-infrastructure` adds `routes_stream.router` (`GET /api/stream/prices`) there.
 6. Mount static export from `FRONTEND_OUT_DIR` or `parents[2] / "frontend" / "out"`; `GET /` returns 503 diagnostic if `index.html` is missing.
 
 Server launch command (verbatim from SPEC):
@@ -176,7 +179,7 @@ SQLite schema and lazy seed (`finally/backend/app/db/schema.sql`, `finally/backe
 #### Core Market Infrastructure (`core-market-infrastructure`)
 
 
-`MarketDataProvider`, GBM simulator, Massive REST client, `PriceCache`, background poller, and `GET /api/stream/prices` SSE.
+`MarketDataProvider`, GBM simulator, Massive REST client, `PriceCache`, background poller, the `GET /api/stream/prices` SSE route in `finally/backend/app/api/routes_stream.py`, env-driven provider selection (`select_provider`), and the lifespan startup wiring of the background market task in `finally/backend/app/main.py`.
 
 #### Database & Portfolio Engine (`database-portfolio-engine`)
 Repository layer (uses the `get_connection`/`init_db` helpers in `finally/backend/app/db/connection.py`, delivered in this phase; `finally/backend/app/db/__init__.py` marks the `db` package), trade engine with buy/sell validation and weighted average cost, 30s and post-trade snapshots, portfolio schemas and routes.
@@ -245,10 +248,14 @@ delivery_phases:
       - finally/backend/app/market/cache.py
       - finally/backend/app/market/stream.py
       - finally/backend/app/market/poller.py
+      - finally/backend/app/api/routes_stream.py
       - finally/backend/tests/test_market.py
       - finally/backend/uv.lock
-    qa_verify_command: 'test -f finally/backend/app/market/__init__.py && test -f finally/backend/app/market/base.py && test -f finally/backend/app/market/simulator.py && test -f finally/backend/app/market/massive_client.py && test -f finally/backend/app/market/cache.py && test -f finally/backend/app/market/stream.py && test -f finally/backend/app/market/poller.py && test -f finally/backend/tests/test_market.py && test -f finally/backend/uv.lock && (cd finally/backend && uv run pytest tests/test_market.py -q)'
+    qa_verify_command: 'test -f finally/backend/app/market/__init__.py && test -f finally/backend/app/market/base.py && test -f finally/backend/app/market/simulator.py && test -f finally/backend/app/market/massive_client.py && test -f finally/backend/app/market/cache.py && test -f finally/backend/app/market/stream.py && test -f finally/backend/app/market/poller.py && test -f finally/backend/tests/test_market.py && test -f finally/backend/uv.lock && test -f finally/backend/app/api/routes_stream.py && (cd finally/backend && uv run pytest tests/test_market.py -q)'
     depends_on: [project-foundation-support]
+    file_dependencies:
+      finally/backend/app/api/routes_stream.py: [finally/backend/app/market/stream.py, finally/backend/app/market/cache.py]
+      finally/backend/app/market/__init__.py: [finally/backend/app/market/base.py, finally/backend/app/market/simulator.py, finally/backend/app/market/massive_client.py, finally/backend/app/market/poller.py, finally/backend/app/market/cache.py]
   - id: database-portfolio-engine
     title: "Database & Portfolio Engine"
     spec_focus: "Database & Portfolio Engine"
@@ -361,7 +368,7 @@ FastAPI `uv` project with `create_app(...) -> FastAPI` in `finally/backend/app/m
 SQLite schema in `finally/backend/app/db/schema.sql` and lazy seed in `finally/backend/app/db/seed.py` (user `default` with cash `10000.0`, ten watchlist tickers). `finally/backend/tests/test_schema.py` must read `finally/backend/app/db/schema.sql` directly through the standard `sqlite3` module and must not import `finally/backend/app/db/connection.py`, which is delivered later by database-portfolio-engine; `finally/backend/app/db/seed.py` must likewise not import it. Two-stage `finally/Dockerfile`, `finally/docker-compose.yml`, `finally/frontend/next-env.d.ts` (generated by the Next.js build), macOS start and stop scripts, the `finally/.env.example` environment template. The Dockerfile's `finally/backend/uv.lock` COPY input is generated by `uv sync` in `project-foundation` and is owned as a required file of `core-market-infrastructure`; it is a tool output, not a prerequisite gate of this phase. Next.js generates `finally/frontend/next-env.d.ts` during `next build` as a tool output; it is not a handwritten file; it is owned by project-foundation-support as a generated required_file gate, and its existence is checked after `npm run build` in that phase's verification command.
 
 ### core-market-infrastructure
-`MarketDataProvider` in `finally/backend/app/market/base.py`; GBM simulator; Massive REST client; shared `PriceCache`; background poller; `GET /api/stream/prices` SSE emitting named `event: price` frames and unnamed `data:` frames. Also owns the lockfile `finally/backend/uv.lock` as a required file (generated by `uv sync` in `project-foundation`).
+`MarketDataProvider` in `finally/backend/app/market/base.py`; GBM simulator; Massive REST client; shared `PriceCache`; background poller; `GET /api/stream/prices` SSE emitting named `event: price` frames and unnamed `data:` frames, implemented by `finally/backend/app/api/routes_stream.py` (`router`, registered from `finally/backend/app/api/__init__.py`). Env-driven provider selection is `select_provider` in `finally/backend/app/market/__init__.py`; the lifespan wiring in `finally/backend/app/main.py` creates `app.state.price_cache` and starts the background market task. Behavioural acceptance in `finally/backend/tests/test_market.py`: with `MASSIVE_API_KEY` unset the simulator is selected and a TestClient request to `GET /api/stream/prices` receives at least one `event: price` frame plus an unnamed `data:` frame whose JSON carries ticker, price, previous_price, change, change_percent, timestamp and direction; with a non-empty key `MassiveProvider` is selected (no network call in the test). Also owns the lockfile `finally/backend/uv.lock` as a required file (generated by `uv sync` in `project-foundation`).
 
 ### database-portfolio-engine
 `finally/backend/app/db/__init__.py` is the package marker for `finally/backend/app/db/`. `finally/backend/app/db/connection.py` (`get_connection`, `init_db`) is owned by this phase, as in SPEC. `finally/db/.gitkeep` (host-side volume placeholder) is owned by `project-foundation-support`. Repository CRUD for all six tables. Market-order trade engine with zero fees, weighted average cost, and no short selling; invalid trades return 4xx and leave state unchanged. Snapshots every 30s and after each trade. Routes `GET /api/portfolio`, `POST /api/portfolio/trade`, `GET /api/portfolio/history`.
@@ -461,7 +468,7 @@ The Playwright suite lives under `finally/test/` and runs against the running co
 | SPEC acceptance criterion | Architecture element that satisfies it |
 |---|---|
 | 1. Real dashboard on first load | `create_app` mounts `finally/frontend/out/` from `FRONTEND_OUT_DIR`; `GET /` serves `index.html` or returns 503 diagnostic; `finally/frontend/app/page.tsx` composes all eleven UI modules; `finally/test/specs/dashboard.spec.ts` checks rendered content. |
-| 2. Live streaming market data | `finally/backend/app/market/base.py` interface with `SimulatorProvider` (`finally/backend/app/market/simulator.py`) and `MassiveProvider` (`finally/backend/app/market/massive_client.py`) selected by `MASSIVE_API_KEY`; shared `PriceCache` (`finally/backend/app/market/cache.py`); `GET /api/stream/prices` via `finally/backend/app/market/stream.py`; flash animations in `finally/frontend/components/Watchlist.tsx`; reconnection verified in `finally/test/specs/sse.spec.ts`. |
+| 2. Live streaming market data | `finally/backend/app/market/base.py` interface with `SimulatorProvider` (`finally/backend/app/market/simulator.py`) and `MassiveProvider` (`finally/backend/app/market/massive_client.py`) selected by `MASSIVE_API_KEY`; shared `PriceCache` (`finally/backend/app/market/cache.py`); `GET /api/stream/prices` route in `finally/backend/app/api/routes_stream.py` over `finally/backend/app/market/stream.py`, provider selection via `select_provider` in `finally/backend/app/market/__init__.py`, lifespan startup in `finally/backend/app/main.py`; flash animations in `finally/frontend/components/Watchlist.tsx`; reconnection verified in `finally/test/specs/sse.spec.ts`. |
 | 3. Instant simulated trading and watchlist CRUD | `execute_trade` in `finally/backend/app/portfolio/engine.py` (zero fees, weighted average cost, no short selling, 4xx on rejection); persistence through `finally/backend/app/portfolio/repository.py` into `finally/db/finally.db`; routes `POST /api/portfolio/trade` in `finally/backend/app/api/routes_portfolio.py` and `GET /api/watchlist`, `POST /api/watchlist` and `DELETE /api/watchlist/{ticker}` in `finally/backend/app/api/routes_watchlist.py`; verified by `finally/backend/tests/test_trading_flow.py` and `finally/test/specs/trading.spec.ts`. |
 | 4. Agentic AI copilot | `POST /api/chat` in `finally/backend/app/api/routes_chat.py` delegating to `finally/backend/app/llm/chat_service.py`; prompt builder in `finally/backend/app/llm/prompts.py` injects live prices and portfolio; `finally/backend/app/llm/parser.py` guarantees clean text; `finally/backend/app/llm/client.py` tries LiteLLM then direct OpenRouter HTTP; `LLM_MOCK=true` is deterministic; verified by `finally/backend/tests/test_llm.py` and `finally/test/specs/chat.spec.ts`. |
 | 5. Verified end-to-end | Backend gate `(cd finally/backend && uv run pytest -q)`, frontend build gate `(cd finally/frontend && npm run build)` in every frontend-delivering phase, and Chromium gate `(cd finally/test && npx playwright test --project=chromium)` with zero failures and zero skips. |
