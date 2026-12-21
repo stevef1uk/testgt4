@@ -41,13 +41,6 @@
     },
     {
       "stack": "python",
-      "rule": "QA lesson: {\"summary\":\"Stage 1 — Spec compliance passed for the inspected active-phase files, and the configured verification gate pass...",
-      "source": "qa_rework",
-      "hits": 1,
-      "updated_at": "2026-12-21T15:33:07Z"
-    },
-    {
-      "stack": "python",
       "rule": "QA lesson: {\"summary\":\"Stage 1 — Spec compliance failed: the Massive provider cannot poll successfully in the locked environment",
       "source": "qa_rework",
       "hits": 1,
@@ -59,6 +52,14 @@
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-12-21T15:51:21Z"
+    },
+    {
+      "stack": "python",
+      "rule": "sqlite3.connect needs check_same_thread=False when the connection is shared with FastAPI sync handlers (threadpool).",
+      "source": "agent",
+      "bead_path": "finally/backend/app/api/routes_portfolio.py",
+      "hits": 1,
+      "updated_at": "2026-12-21T16:00:02Z"
     }
   ]
 }
