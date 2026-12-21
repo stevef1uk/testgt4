@@ -336,7 +336,7 @@ delivery_phases:
 ## Requirements
 
 ### project-foundation
-FastAPI `uv` project with `create_app(...) -> FastAPI` in `finally/backend/app/main.py` and `GET /api/health` returning `{"status": "ok"}`. Next.js static export (`output: 'export'`) in `finally/frontend/`. `GET /` serves `finally/frontend/out/index.html` and returns 503 with a diagnostic body if the export is missing, never a placeholder. Phase-gating: `finally/backend/app/main.py` imports no DB or market module in this phase, so the phase-1 import check passes without later-phase files.
+FastAPI `uv` project with `create_app(...) -> FastAPI` in `finally/backend/app/main.py` and `GET /api/health` returning `{"status": "ok"}`. Next.js static export (`output: 'export'`) in `finally/frontend/`. `GET /` serves `finally/frontend/out/index.html` and returns 503 with a diagnostic body if the export is missing, never a placeholder. Phase-gating: `finally/backend/app/main.py` imports no DB or market module in this phase, so the phase-1 import check passes without later-phase files. `uv sync` in this phase generates `finally/backend/uv.lock` as a tool output; the lockfile is owned by `core-market-infrastructure`, and the Dockerfile does not depend on it.
 
 ### project-foundation-support
 SQLite schema in `finally/backend/app/db/schema.sql` and lazy seed in `finally/backend/app/db/seed.py` (user `default` with cash `10000.0`, ten watchlist tickers). Two-stage `finally/Dockerfile`, `finally/docker-compose.yml`, `finally/.env.example`, macOS start and stop scripts, and `finally/db/.gitkeep`.
@@ -390,7 +390,7 @@ Full-suite verification command:
 The application ships as a single container built by `finally/Dockerfile`, a two-stage build that keeps Node tooling out of the runtime image.
 
 - **Stage 1 (frontend builder): `node:20-slim`.** Copies `finally/frontend/package.json` and the lockfile, runs `npm install --ignore-scripts`, copies the frontend source (`finally/frontend/app`, `finally/frontend/components`, `finally/frontend/next.config.js`, `finally/frontend/tsconfig.json`, `finally/frontend/next-env.d.ts`), and runs `npm run build`. The build writes the static export to `finally/frontend/out/`, which is the only artifact handed to Stage 2.
-- **Stage 2 (runtime): `python:3.12-slim`.** Installs the backend with `uv` from `finally/backend/pyproject.toml` and `finally/backend/uv.lock`, copies `finally/backend/app/` into the image, and copies `finally/frontend/out/` from Stage 1 into the path that `FRONTEND_OUT_DIR` resolves to. The runtime image contains no Node toolchain and no `node_modules`.
+- **Stage 2 (runtime): `python:3.12-slim`.** Installs the backend with `uv` from `finally/backend/pyproject.toml`, copies `finally/backend/app/` into the image, and copies `finally/frontend/out/` from Stage 1 into the path that `FRONTEND_OUT_DIR` resolves to. The runtime image contains no Node toolchain and no `node_modules`.
 - **Exposed port:** `EXPOSE 8010`. The application listens on 8010 inside the container and the host mapping is `-p 8010:8010`.
 - Final server command: the runtime stage ends with CMD uvicorn app.main:app --host 0.0.0.0 --port 8010, which is the verbatim SPEC launch command.
 - Definitive Docker contract (required, not narrative): base images are node:20-slim for the frontend builder stage and python:3.12-slim for the runtime stage. Multi-stage build steps are, in order, Stage 1 installs npm dependencies and runs npm run build to write the static export, then Stage 2 installs uv, runs uv sync, copies the backend app and the static export, and sets FRONTEND_OUT_DIR. Exposed port is 8010 (EXPOSE 8010). The CMD directive is uvicorn app.main:app --host 0.0.0.0 --port 8010, identical to the verbatim SPEC launch command.
@@ -424,8 +424,8 @@ RUN npm run build
 FROM python:3.12-slim AS runtime
 RUN pip install --no-cache-dir uv
 WORKDIR /app
-COPY finally/backend/pyproject.toml finally/backend/uv.lock ./
-RUN uv sync --frozen --no-dev
+COPY finally/backend/pyproject.toml ./
+RUN uv sync --no-dev
 ENV PATH="/app/.venv/bin:$PATH"
 COPY finally/backend/app ./app
 COPY --from=frontend-builder /build/finally/frontend/out /app/frontend/out
