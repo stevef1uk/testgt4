@@ -92,8 +92,8 @@ finally/
 The Next.js static export **must** be served by FastAPI on the same origin:
 
 - `npm run build` with `output: "export"` produces a static export in `finally/frontend/out/` (Next.js default — do not set `distDir`).
-- `finally/Dockerfile` **must** `COPY --from=frontend /frontend/out /app/frontend/out`.
-- `finally/backend/app/main.py` **must** serve the exported `index.html` at `GET /`: `frontend_root = Path(__file__).resolve().parents[2] / "frontend"` reading `frontend_root / "out" / "index.html"`.
+- `finally/Dockerfile` **must** set `WORKDIR /app/backend` in Stage 2 (copying `backend/` into `/app/backend/`) and `COPY --from=frontend /frontend/out /app/frontend/out`, so the container layout mirrors the repository layout (`/app/backend/app/main.py`, `/app/frontend/out/`, `/app/db/`).
+- `finally/backend/app/main.py` **must** resolve the static export root via `Path(os.environ["FRONTEND_OUT_DIR"])` if `FRONTEND_OUT_DIR` is set, otherwise `Path(__file__).resolve().parents[2] / "frontend" / "out"`. Because both local (`finally/backend/app/main.py`) and container (`/app/backend/app/main.py`) place `main.py` two directories below the project root, `parents[2] / "frontend" / "out" / "index.html"` resolves identically in both environments (`finally/frontend/out/index.html` locally and `/app/frontend/out/index.html` in Docker).
 - **No hardcoded placeholder/fallback HTML page.** If the export file is missing, return an error (e.g. `503` with a diagnostic body) — **never** a hardcoded `<h1>Finally</h1>` placeholder.
 - `GET /` must render the **actual dashboard**: the page title/heading (`FinAlly`), the ten default tickers with live prices, and the `$10,000` cash balance.
 
@@ -134,7 +134,8 @@ Stage 1: node:20-slim
 
 Stage 2: python:3.12-slim
   - Install uv
-  - Copy backend/ (including uv.lock)
+  - WORKDIR /app/backend
+  - Copy backend/ (including uv.lock) into /app/backend/
   - uv sync (install Python dependencies from lockfile)
   - COPY --from=frontend /frontend/out /app/frontend/out
   - EXPOSE 8010
@@ -143,7 +144,7 @@ Stage 2: python:3.12-slim
 
 The Docker build contract has two explicitly related stages:
 1. **Stage 1 (Node build stage, `node:20-slim`)** installs frontend dependencies declared in `finally/frontend/package.json` and runs the production build producing the static export at `finally/frontend/out/`.
-2. **Stage 2 (Python runtime stage, `python:3.12-slim`)** installs `uv`, copies the backend sources and consumes the Stage 1 `finally/frontend/out/` artifact, installs Python dependencies from `finally/backend/uv.lock` via `uv sync`, exposes port `8010`, and runs `uvicorn app.main:app --host 0.0.0.0 --port 8010`.
+2. **Stage 2 (Python runtime stage, `python:3.12-slim`)** installs `uv`, sets `WORKDIR /app/backend`, copies the backend sources into `/app/backend/` and consumes the Stage 1 `finally/frontend/out/` artifact at `/app/frontend/out` (matching `parents[2] / "frontend" / "out"` from `/app/backend/app/main.py`), installs Python dependencies from `finally/backend/uv.lock` via `uv sync`, exposes port `8010`, and runs `uvicorn app.main:app --host 0.0.0.0 --port 8010`.
 
 `architecture.md` MUST explicitly describe both stages, each base image, the concrete work in each stage, the `finally/frontend/out/` handoff between them, port `8010`, and the exact CMD/entrypoint.
 
