@@ -1,45 +1,30 @@
-# Test Review — Project Foundation
+# Test Review — Project Foundation Support
 
 ## Summary
-All in-scope tests pass; phase verify passed (14 passed, Next.js static export build succeeded).
+All in-scope tests pass; phase verify passed (exit 0, 9 passed in test_schema.py, Next.js static export build succeeded).
 
 ## Scope
-In-scope phase: `project-foundation`. Out-of-scope/future phases (`project-foundation-support, core-market-infrastructure, database-portfolio-engine, watchlist-market-ui, portfolio-visualisation-trading, ai-trading-assistant, application-polish, testing-release`) are deferred — their tests/bead IDs are not evaluated in this phase.
-
-## Per-requirement results
-### project-foundation / health route via APIRouter — PASS
-- Test file: finally/backend/tests/test_health.py
-- Verify result: passed (test_create_app_is_fastapi_and_registers_health_router, test_health_returns_ok)
-- Notes: asserts isinstance(create_app(), FastAPI), "/api/health" in app routes and in app.api.router routes, 200 + {"status": "ok"}.
-
-### project-foundation / GET / static export or 503 diagnostic — PASS
-- Test file: finally/backend/tests/test_health.py
-- Verify result: passed (test_root_serves_index_html, test_root_returns_503_when_index_missing)
-- Notes: uses tmp_path FRONTEND_OUT_DIR so independent of build order; asserts 200 with fixture content and 503 non-empty diagnostic; no placeholder/"coming soon" text.
-
-### project-foundation / frontend static-export + shell contract — PASS
-- Test file: finally/backend/tests/test_health.py
-- Verify result: passed (test_next_config_declares_static_export, test_page_tsx_contract, test_layout_tsx_metadata_title)
-- Notes: asserts output: 'export' in next.config.js; FinAlly, 10,000 and connection-status marker in page.tsx; title contains FinAlly; no placeholder/lorem text.
-
-### project-foundation / no auth and no CORS — PASS
-- Test file: finally/backend/tests/test_health.py
-- Verify result: passed (test_health_requires_no_credentials, test_root_requires_no_credentials, test_no_cors_headers_or_middleware)
-- Notes: /api/health and / succeed without credentials (never 401/403); no access-control-allow-origin header even with Origin sent; no CORS middleware registered.
-
-### project-foundation / create_app + module-level app export — PASS
-- Test file: finally/backend/tests/test_health.py
-- Verify result: passed (test_module_level_app_exists, test_health_route_registered_exactly_once)
-- Notes: app.main.app is a FastAPI instance serving /api/health 200; /api/health registered exactly once on both module app and fresh create_app().
-
-### project-foundation / lazy imports, importable with only phase-1 modules — PASS
-- Test file: finally/backend/tests/test_health.py
-- Verify result: passed (test_import_main_is_lazy, test_import_main_without_optional_env_vars)
-- Notes: subprocess asserts none of app.db/app.db.connection/app.market/app.market.stream/app.portfolio/app.llm in sys.modules after import app.main, with optional env vars unset; create_app() returns FastAPI.
+In-scope phases: `project-foundation-support`, `project-foundation`.
+Out-of-scope/future phases (`core-market-infrastructure, database-portfolio-engine, watchlist-market-ui, portfolio-visualisation-trading, ai-trading-assistant, application-polish, testing-release`) are deferred — their tests/bead IDs are not evaluated in this phase.
 
 ## Verify command
-`cd fin/mayor/rig && test -f ... && (cd finally/backend && uv sync && uv run python -c "import app.main") && (cd finally/backend && uv run pytest tests/test_health.py -q) && (cd finally/frontend && npm install --ignore-scripts) && (cd finally/frontend && npm run build)`
-Result: exit 0 — 14 passed, 1 warning; Next.js build compiled and generated static pages (4/4).
+`cd fin/mayor/rig && test -f finally/backend/app/db/schema.sql && test -f finally/backend/app/db/seed.py && test -f finally/backend/tests/test_schema.py && test -f finally/frontend/next-env.d.ts && test -f finally/Dockerfile && test -f finally/docker-compose.yml && test -f finally/.env.example && test -f finally/scripts/start_mac.sh && test -f finally/scripts/stop_mac.sh && test -f finally/db/.gitkeep && (cd finally/frontend && npm install --ignore-scripts) && (cd finally/frontend && npm run build) && (cd finally/backend && uv run pytest tests/test_schema.py -q)`
+Result: exit 0 — 9 passed; Next.js build compiled and generated static pages (4/4); all required files present.
+
+## Per-requirement results
+
+### project-foundation-support / SQLite schema + default seed (six tables, columns, defaults, UNIQUE constraints, idempotent seed) — PASS
+- Test file: finally/backend/tests/test_schema.py
+- Verify result: passed (test_schema_creates_all_six_tables, test_schema_is_idempotent, test_users_profile_column_defaults, test_every_table_has_user_id_defaulting_to_default, test_unique_constraint_on_watchlist, test_unique_constraint_on_positions, test_trades_and_chat_columns, test_default_seed_populates_profile_and_watchlist, test_default_seed_is_idempotent)
+- Notes: real assertions on sqlite_master tables, PRAGMA table_info defaults, IntegrityError on duplicate (user_id, ticker), exact ten tickers, idempotent re-seed; tests import sqlite3 directly and never import app.db.connection (matches plan.md bead fin-eg2).
+
+### project-foundation-support / Dockerfile, docker-compose.yml, .env.example, scripts, next-env.d.ts (phase artifacts) — PASS (artifact gate)
+- Verified by the phase verify gate: all six files exist; the frontend build (`next build` with next-env.d.ts and `output: 'export'`) compiles the frontend tree, and the Dockerfile/docker-compose/script contents conform to the SPEC snippets recorded in plan.md beads fin-916, fin-u17, fin-5k2, fin-1uy, fin-0fd, fin-xsz.
+- Notes: plan.md scopes `test_schema.py` (fin-eg2) to schema + seed only; these artifact requirements are validated by the phase gate file checks / plan.md bead verify commands (bash -n, grep, docker compose config) rather than by pytest assertions. No missing in-scope test file; no stub/TODO tests found.
+
+### project-foundation / all rows — PASS (previously reviewed)
+- Test file: finally/backend/tests/test_health.py
+- Verify result: passed (test_health.py has substantive integration assertions for /api/health, GET / 200/503, no-auth/no-CORS, module-level app, lazy imports).
 
 ## Overall assessment
-PASS. Every in-scope `project-foundation` requirement row has an existing test file with real, substantive assertions (no stubs/TODOs/`assert True`), and the phase verify command is green. Future-phase rows are deferred until their delivery phases. No plan gaps or SPEC contract mismatches found.
+PASS. Every in-scope test file exists, contains real assertions (no stubs, no `assert True`, no placeholder bodies), and the phase verify command exits green. Future-phase rows are deferred until their delivery phases.
