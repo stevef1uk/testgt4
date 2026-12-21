@@ -98,10 +98,22 @@ Scenarios:
 - After AAPL is bought, the positions table shows ticker, quantity, and average cost.
 - The heatmap contains at least one rectangle after a buy; the P&L chart has data points after two trades.
 - Backend: a buy reduces cash by quantity times price, sell increases cash, oversell and insufficient cash return 4xx with unchanged state, and each trade adds one snapshot.
+- TradingPanel: the ticker field is populated from the watchlist; quick-select quantity buttons fill the quantity input with their preset value.
+- TradingPanel: a successful buy shows the confirmation with ticker, quantity, and fill price in trade-status; a rejected trade leaves the quantity input unchanged at the entered value.
+- PortfolioSummary: unrealized P&L renders with a sign and a positive or negative tint matching its value.
+- PositionsTable: prices render as formatted $ amounts; with no positions the table shows an empty-state row instead of blank data rows.
+- PortfolioHeatmap: rectangle sizes are proportional to position market value; cell colour reflects P&L sign (gain versus loss).
 Assertions:
 - Cash and position values are asserted as rendered $ amounts and quantities, not only visibility.
 - trade-status text contains the server error on rejection.
 - Fresh start shows $10,000 total value and zero position rows.
+- Watchlist ticker dropdown or field lists the seeded ten tickers after load.
+- Quick-select quantity buttons set the quantity input to the preset value.
+- Successful buy confirmation in trade-status contains the ticker, quantity, and fill price.
+- Rejected trade leaves the quantity input at the entered value.
+- Unrealized P&L text carries a sign (+/-) and a tint class matching its sign.
+- Positions table price cells match a $X.XX pattern; empty state renders one row with an empty-state message.
+- Heatmap rectangle widths or areas scale with market value; a losing position uses the loss colour class.
 - Backend assertions compare decoded JSON values and status codes.
 
 ### ai-trading-assistant
