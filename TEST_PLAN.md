@@ -20,35 +20,38 @@ Assertions:
 
 
 ### project-foundation
-Requirement: `GET /` serves the exported `finally/frontend/out/index.html` when present and returns 503 with a diagnostic body when the export is missing — never a placeholder page.
+Requirement: `GET /` serves the static export `index.html` from `FRONTEND_OUT_DIR` (default `parents[2]/frontend/out`) when present and returns 503 with a diagnostic body when the export is missing — never a placeholder page.
 Level: integration
 Test file: finally/backend/tests/test_health.py
 Bead ID: fin-lbx
 Phase: project-foundation
 Scenarios:
-- `FRONTEND_OUT_DIR` points at a missing directory: `GET /` returns 503.
-- `FRONTEND_OUT_DIR` points at a directory containing `index.html`: `GET /` returns 200 with the file's content.
+- `FRONTEND_OUT_DIR` points at a temporary directory with no `index.html`: `GET /` returns 503.
+- `FRONTEND_OUT_DIR` points at a temporary directory containing a fixture `index.html`: `GET /` returns 200 with that file's content.
+- Both cases set `FRONTEND_OUT_DIR` to a pytest `tmp_path` directory, so the test never depends on whether `finally/frontend/out/` has been produced by `npm run build` yet in the phase gate (the gate runs `pytest tests/test_health.py -q` before `npm run build`).
 - Response never contains placeholder/"coming soon" text.
 Assertions:
 - `response.status_code == 503` when `index.html` is absent, and body is a non-empty diagnostic string.
-- `response.status_code == 200` and body contains the exported HTML when present.
+- `response.status_code == 200` and body contains the fixture file's content when present.
+- Neither response body contains placeholder/"coming soon" text.
 
 
 ### project-foundation
-Requirement: `finally/frontend/next.config.js` sets `output: 'export'` so `npm run build` emits the static export at `finally/frontend/out/index.html`, and that exported page shows the planned `FinAlly` heading, `$10,000` virtual cash, and the connection status indicator (SPEC.md item 1 "Real Dashboard on First Load"; docs/TECH_STACK.md §3 Static Serving Contract; docs/specs/delivery-phases.md Phase 1 exit criteria).
-Level: integration
+Requirement: `finally/frontend/next.config.js` sets `output: 'export'`, and the phase-1 dashboard page `finally/frontend/app/page.tsx` renders the real shell — a `FinAlly` heading, the `$10,000` seeded cash figure, and the connection status indicator — with no placeholder text (plan.md fin-vk6 / fin-ev2 acceptance; SPEC.md item 1 "Real Dashboard on First Load"; docs/specs/delivery-phases.md Phase 1 exit criteria).
+Level: unit
 Test file: finally/backend/tests/test_health.py
 Bead ID: fin-lbx
 Phase: project-foundation
 Scenarios:
-- `next.config.js` declares `output: 'export'` (and does not set `distDir`), so the production build writes `finally/frontend/out/index.html`.
-- After `npm run build`, `finally/frontend/out/index.html` exists and is non-empty real HTML — not a hardcoded placeholder page.
-- The exported HTML contains the `FinAlly` heading text, the `$10,000` seeded cash figure, and a connection status indicator marker (`connection-status`).
-- `GET /` served with `FRONTEND_OUT_DIR` pointed at the built `out/` returns that same HTML and contains the same three markers.
+- `finally/frontend/next.config.js` source declares `output: 'export'`.
+- `finally/frontend/app/page.tsx` source renders the `FinAlly` heading, the `$10,000` cash figure, and a connection status indicator marker.
+- `finally/frontend/app/layout.tsx` sets a metadata title containing `FinAlly`.
+- Neither page source contains placeholder / "coming soon" / "lorem ipsum" stub text.
+- These assertions read the committed phase-1 source files, not the build output `finally/frontend/out/`, so the suite stays independent of the gate's `pytest` → `npm run build` order. The built artifact (`finally/frontend/out/index.html`) is verified after the build by the `test -f finally/frontend/out/index.html` bead checks and, end-to-end as served HTML, by the `testing-release` Playwright dashboard spec.
 Assertions:
-- `finally/frontend/out/index.html` exists with size > 0 and contains an HTML document (`<html` / `<!DOCTYPE`).
-- Decoded HTML contains `FinAlly`, `$10,000`, and a connection-status indicator marker; it does not contain placeholder/"coming soon"/"lorem ipsum" stub text.
-- `GET /` response body contains those same `FinAlly`, `$10,000`, and connection-status markers.
+- `next.config.js` text matches an `output` assignment of `'export'` or `"export"`.
+- Decoded `page.tsx` text contains `FinAlly`, `10,000`, and a connection-status marker, and contains no placeholder/"coming soon"/"lorem ipsum" text.
+- `layout.tsx` text contains a metadata `title` containing `FinAlly`.
 - Every check is a real content assertion (no `assert True`, no import-only or file-exists-only checks).
 
 
@@ -338,7 +341,7 @@ Test file: finally/test/specs/dashboard.spec.ts
 Bead ID: pending
 Phase: testing-release
 Scenarios:
-- Fresh load shows `FinAlly`, `$10,000`, page title containing `FinAlly`, and all ten default tickers.
+- Fresh load shows `FinAlly`, `$10,000`, page title containing `FinAlly`, and all ten default tickers, served as the built Next.js static export (not a 503 diagnostic and not a placeholder page).
 - Prices carry a `$` prefix; `connection-status` is visible; body background is dark (`#0d1117`/`#1a1a2e` range).
 - Simultaneous composition: `FinAlly` heading, `connection-status`, `cash-balance`, Watchlist, Market overview, price chart, `portfolio-summary`, `positions-table`, `trading-panel`, Chat assistant.
 - Cash balance changes after a trade.
