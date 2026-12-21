@@ -88,32 +88,33 @@ Assertions:
 Requirement: PortfolioSummary, TradingPanel, PositionsTable, PnlChart, and PortfolioHeatmap render live values with the spec data-testid values; buy and sell flows update cash, positions, and P&L; rejections show inline errors.
 Level: ui
 Test file: finally/test/specs/trading.spec.ts
-Bead ID: fin-vh4 (trading.spec.ts), fin-xvk (backend companion test_trading_flow.py), fin-5cj (portfolio.spec.ts)
+Bead ID: fin-vh4 (trading.spec.ts), fin-5cj (portfolio.spec.ts), fin-xvk (backend companion finally/backend/tests/test_trading_flow.py)
 Phase: portfolio-visualisation-trading
 Scenarios:
-- Buying 10 AAPL through the trade panel decreases cash by 10 times price and shows a position row with quantity 10.
-- Selling 5 AAPL reduces the position to 5.
+- Buying 10 AAPL through the trade panel decreases cash by 10 times the fill price and shows a positions row with quantity 10 and the weighted average cost equal to the fill price.
+- Buying 5 more AAPL at a different price recomputes weighted average cost: (10*p1 + 5*p2) / 15, asserted against the rendered two-decimal $ value.
+- Selling 5 AAPL reduces the position to 5 and increases cash by 5 times the fill price.
 - Buying 999999 shows an error in trade-status and leaves cash unchanged.
 - Selling 999999 shows an error and leaves the position unchanged.
-- After AAPL is bought, the positions table shows ticker, quantity, and average cost.
-- The heatmap contains at least one rectangle after a buy; the P&L chart has data points after two trades.
-- Backend: a buy reduces cash by quantity times price, sell increases cash, oversell and insufficient cash return 4xx with unchanged state, and each trade adds one snapshot.
-- TradingPanel: the ticker field is populated from the watchlist; quick-select quantity buttons fill the quantity input with their preset value.
-- TradingPanel: a successful buy shows the confirmation with ticker, quantity, and fill price in trade-status; a rejected trade leaves the quantity input unchanged at the entered value.
-- PortfolioSummary: unrealized P&L renders with a sign and a positive or negative tint matching its value.
-- PositionsTable: prices render as formatted $ amounts; with no positions the table shows an empty-state row instead of blank data rows.
-- PortfolioHeatmap: rectangle sizes are proportional to position market value; cell colour reflects P&L sign (gain versus loss).
+- The positions table shows ticker, quantity, and average cost after AAPL is bought.
+- The heatmap contains one rectangle per position after a buy; rectangle width or area scales with market value.
+- The P&L chart has ordered data points after two trades: snapshot values follow trade order and the last point equals the summary total value.
+- Fresh start: total value $10,000.00 and zero data rows in the positions table (no placeholder or empty-state row).
+- Backend: a buy reduces cash by quantity times price, a sell increases cash, oversell and insufficient cash return 4xx with unchanged state, and each trade adds one snapshot in history order.
+- TradingPanel: ticker field is populated from the watchlist; quick-select buttons 1, 5, 10, 50 set the quantity input to the preset value.
+- TradingPanel: a successful buy shows ticker, quantity, and fill price in trade-status; a rejected trade leaves the quantity input at the entered value.
+- PortfolioSummary: unrealized P&L renders with a sign and a green or red tint class matching its value.
+- PortfolioHeatmap: a losing position uses the loss colour class; a gaining position uses the gain colour class.
 Assertions:
 - Cash and position values are asserted as rendered $ amounts and quantities, not only visibility.
+- Weighted average cost asserted as the hand-computed decimal value, not merely present.
 - trade-status text contains the server error on rejection.
-- Fresh start shows $10,000 total value and zero position rows.
-- Watchlist ticker dropdown or field lists the seeded ten tickers after load.
-- Quick-select quantity buttons set the quantity input to the preset value.
+- P&L history values are asserted in snapshot order, with the count increasing by one per trade.
+- Fresh start shows $10,000.00 total value and locator count of zero data rows in positions-table tbody.
 - Successful buy confirmation in trade-status contains the ticker, quantity, and fill price.
 - Rejected trade leaves the quantity input at the entered value.
-- Unrealized P&L text carries a sign (+/-) and a tint class matching its sign.
-- Positions table price cells match a $X.XX pattern; empty state renders one row with an empty-state message.
-- Heatmap rectangle widths or areas scale with market value; a losing position uses the loss colour class.
+- Unrealized P&L text carries a sign (+ or -) and a tint class matching its sign.
+- Positions table price cells match a $X.XX pattern.
 - Backend assertions compare decoded JSON values and status codes.
 
 ### ai-trading-assistant
