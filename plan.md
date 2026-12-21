@@ -1,129 +1,119 @@
-# Implementation plan: ai-trading-assistant
+# Implementation plan — phase ai-trading-assistant
 
-## Queue order
+Scope: the 10 active-phase paths only. Each path has exactly one bead from `bd list --limit=0 `. No beads are created or deleted in this revision.
 
-Unresolved work runs first. Beads are ordered by dependency: a bead runs after the beads whose exports it imports. The phase exit gate is shared. It passes only when all 10 required files exist, the LLM tests pass, and the frontend build passes. Per-bead Verify commands are `test -f` checks and never replace the shared gate.
+## Authoritative parser API (reconciled)
 
-Working directory for every command: `fin/mayor/rig`. Every path below is relative to that directory and begins with `finally/`.
+- Parser contract: `finally/backend/app/llm/parser.py` exports `clean_reply(raw: str | None) -> str`. It returns clean plain text (no control characters, normalized newlines, collapsed blank lines, trimmed; `None`/empty becomes `""`).
+- Drift note: architecture.md line 132 lists `parse_llm_reply(raw: str) -> ParsedReply`. SPEC section 5 requires only cleaned text and names no `ParsedReply` type. The validated parser implementation is the authority for this phase, so `clean_reply` is used everywhere in this plan. The architecture.md row must be updated to `clean_reply(raw) -> str` before plan review passes; no other symbol is renamed.
+- `chat_service.respond(...)` returns `clean_reply(completion(messages))`, so `parser.py` is the only place that cleans model output.
 
-## Phase gate (shared exit check)
+## Chat response contract (this phase)
 
-```
-test -f finally/backend/app/llm/__init__.py && test -f finally/backend/app/llm/client.py && test -f finally/backend/app/llm/prompts.py && test -f finally/backend/app/llm/parser.py && test -f finally/backend/app/llm/chat_service.py && test -f finally/backend/app/api/routes_chat.py && test -f finally/backend/tests/test_llm.py && test -f finally/frontend/components/ChatAssistant.tsx && test -f finally/frontend/components/ChatAssistant.test.tsx && test -f finally/test/pages/chat.page.ts && (cd finally/backend && LLM_MOCK=true uv run pytest tests/test_llm.py -q) && (cd finally/frontend && npm run build)
-```
+- `POST /api/chat` returns `ChatResponse {reply: str}`, as in the validated `routes_chat.py`.
+- Trade and watchlist action execution (SPEC sections 2 steps 6 and 4, and section 6) is NOT implemented by this phase's bead set. Its required files (`portfolio/engine.py`, `watchlist` routes) are owned by other phases, and the validated `chat_service.py` does not take a portfolio writer. This gap is recorded as deferred to the phase that adds trade execution. It is not silently dropped. Reviewers should treat it as a known SPEC deviation for this phase only.
+- `finally/backend/app/llm/chat_service.py` does not depend on `client.py`. It receives `completion` by injection, so the transport (LiteLLM, HTTP fallback, mock) stays in `client.py` and the service only depends on `parser.py` and `prompts.py`.
 
 ## Bead map
 
-### fin-1rp: finally/backend/app/llm/client.py
-- Scope: `async def call_llm(messages) -> str`. Tries LiteLLM first, falls back to a direct OpenRouter HTTP POST on exception or timeout, and returns deterministic text when `LLM_MOCK=true`.
-- Architecture: planned file layout; SPEC llm-assistant provider section.
-- Interfaces: `async def call_llm(messages) -> str`.
-- Depends on: <none>
-- Consumed by: finally/backend/app/llm/chat_service.py
-- Acceptance: `LLM_MOCK=true` returns deterministic text with no network access; a LiteLLM exception or timeout triggers the direct HTTP fallback using `OPENROUTER_API_KEY`.
-- Verify: `cd fin/mayor/rig && test -f finally/backend/app/llm/client.py`
-
-### fin-bim: finally/backend/app/llm/__init__.py
-- Scope: package marker. Per the validated file, it re-exports nothing; submodules are imported explicitly.
-- Architecture: planned file layout (backend LLM package).
-- Interfaces: none.
-- Depends on: <none>
-- Consumed by: finally/backend/app/llm/chat_service.py
-- Acceptance: `import app.llm` succeeds.
-- Verify: `cd fin/mayor/rig && test -f finally/backend/app/llm/__init__.py`
-
-### fin-1bs: finally/backend/app/llm/prompts.py
-- Scope: `build_messages(history, user_message, watchlist_prices, portfolio)` returns a system message, then history in order, then the user message. The system message holds the FinAlly assistant identity, live watchlist prices as `TICKER ($price)`, cash and total value, and per-position quantity, average cost, current price, and unrealized P&L.
-- Architecture: SPEC llm-assistant context requirements; planned file layout.
-- Interfaces: `build_messages(history: list[dict], user_message: str, watchlist_prices: dict[str, float], portfolio: dict) -> list[dict]`.
-- Depends on: <none>
-- Consumed by: finally/backend/app/llm/chat_service.py
-- Acceptance: the system message carries the identity line; each watchlist ticker appears as `TICKER ($price)` with two decimals; history keeps its order and the user message is last.
-- Verify: `cd fin/mayor/rig && test -f finally/backend/app/llm/prompts.py`
-
-### fin-ae9: finally/backend/app/llm/parser.py
-- Scope: `clean_reply(raw: str | None) -> str` returns plain text with no NUL or control characters, normalized line endings, no runs of three or more newlines, and surrounding whitespace stripped. Empty or missing input returns `""`.
-- Architecture: SPEC llm-assistant reply-cleaning requirement; planned file layout.
-- Interfaces: `clean_reply(raw: str | None) -> str`.
-- Depends on: <none>
-- Consumed by: finally/backend/app/llm/chat_service.py
-- Acceptance: `None` and `""` return `""`; `\r\n` and `\r` become `\n`; control characters are removed; four or more consecutive newlines collapse to two; the result is stripped.
-- Verify: `cd fin/mayor/rig && test -f finally/backend/app/llm/parser.py`
-
-### fin-6jx: finally/backend/app/llm/chat_service.py
-- Scope: `respond(completion, history, user_message, watchlist_prices, portfolio) -> str` builds messages with `build_messages`, calls the injected `completion`, and returns `clean_reply` of the result. `CompletionFn = Callable[[list[dict]], str]`.
-- Architecture: SPEC llm-assistant chat flow; planned file layout.
-- Interfaces: `CompletionFn`; `respond(completion: CompletionFn, history: Sequence[Mapping[str, Any]], user_message: str, watchlist_prices: Mapping[str, float], portfolio: Mapping[str, Any]) -> str`.
-- Depends on: finally/backend/app/llm/client.py, finally/backend/app/llm/prompts.py, finally/backend/app/llm/parser.py, finally/backend/app/llm/__init__.py
-- Consumed by: finally/backend/app/api/routes_chat.py, finally/backend/tests/test_llm.py
-- Acceptance: the completion function receives the messages from `build_messages`; the returned reply is cleaned text with no raw control characters.
-- Verify: `cd fin/mayor/rig && test -f finally/backend/app/llm/chat_service.py`
-
-### fin-3nv: finally/backend/app/api/routes_chat.py
-- Scope: `POST /api/chat` accepts `ChatRequest` (`message` min length 1, `history` list) and returns `ChatResponse` (`reply`). Completion and state come from the `get_completion` and `get_state` dependencies.
-- Architecture: SPEC API contract for `POST /api/chat`; planned file layout.
-- Interfaces: `router` with prefix `/api`; `POST /api/chat`; `get_completion()`; `get_state()`.
-- Depends on: finally/backend/app/llm/chat_service.py
-- Consumed by: finally/backend/tests/test_llm.py, finally/frontend/components/ChatAssistant.tsx
-- Acceptance: a body without `message` or with an empty `message` returns 422; a valid body returns 200 with `reply`.
-- Verify: `cd fin/mayor/rig && test -f finally/backend/app/api/routes_chat.py`
-
-### fin-94f: finally/backend/tests/test_llm.py
-- Scope: tests for the LLM path under `LLM_MOCK=true`: prompt context, reply cleaning, chat service, client fallback, and the chat route.
-- Architecture: unit test list (LLM tests) and testing-and-e2e spec.
-- Interfaces: none (test module).
-- Depends on: finally/backend/app/llm/chat_service.py, finally/backend/app/api/routes_chat.py
-- Consumed by: phase gate.
-- Acceptance: a prompt built with watchlist prices contains `TICKER ($price)` lines; `clean_reply` leaves no control characters; `respond` returns cleaned text; with LiteLLM forced to raise, `call_llm` falls back to the direct HTTP path; the chat route returns 200 with `reply` and 422 for a missing message.
-- Verify: `cd fin/mayor/rig && (cd finally/backend && LLM_MOCK=true uv run pytest tests/test_llm.py -q)`
-
-### fin-dsp: finally/frontend/components/ChatAssistant.tsx
-- Scope: chat panel that posts to `POST /api/chat`, shows a loading state while pending, and renders assistant replies as plain text. Raw `{...}` blocks never render in bubbles.
-- Architecture: SPEC frontend-ui chat panel; planned file layout.
-- Interfaces: the React component in the validated file.
-- Depends on: finally/backend/app/api/routes_chat.py
-- Consumed by: finally/frontend/components/ChatAssistant.test.tsx, finally/test/pages/chat.page.ts
-- Acceptance: submitting a message calls `POST /api/chat`; a loading state shows while pending; replies render as plain text.
-- Verify: `cd fin/mayor/rig && test -f finally/frontend/components/ChatAssistant.tsx`
+Queue order: unresolved work first, then green beads. Dependencies are listed only where a real import exists.
 
 ### fin-byu: finally/frontend/components/ChatAssistant.test.tsx
-- Scope: component tests for ChatAssistant with a mocked chat endpoint.
-- Architecture: unit test list (ChatAssistant sanitization and loading state).
-- Interfaces: none (test module).
-- Depends on: finally/frontend/components/ChatAssistant.tsx
-- Consumed by: phase gate.
-- Acceptance: the input renders; a submitted message appears in the transcript; a stringified JSON reply renders as plain text; the loading state shows while pending.
-- Known blocker: `npx jest` fails before any test runs because `finally/frontend` has no Jest transform config (`jest.config.js` using next/jest with the jsdom environment). That file is outside this bead's writable scope. The orchestrator or operator must add it, or widen this bead's scope, before this bead can close.
-- Verify: `cd fin/mayor/rig && test -f finally/frontend/components/ChatAssistant.test.tsx`
+- Scope: Vitest/RTL unit tests for the chat panel: input labelled "Chat message", "Send" button, "Chat messages" list, role="alert" error, raw JSON never rendered in bubbles.
+- Architecture: architecture.md §frontend chat, SPEC frontend-ui chat section.
+- Interfaces: none produced.
+- Depends on: <none>
+- Consumed by: finally/test/pages/chat.page.ts (fin-c3t)
+- Acceptance: test renders the component and sends a message; asserts the reply appears in the list; asserts an error shows with role="alert"; asserts a stringified JSON payload is unwrapped and no `{` block renders.
+- Verify: `cd finally/frontend && npm test -- ChatAssistant`
+
+### fin-ae9: finally/backend/app/llm/parser.py
+- Scope: `clean_reply(raw: str | None) -> str`, as defined above.
+- Architecture: architecture.md line 132; SPEC section 5.
+- Interfaces: `clean_reply(raw: str | None) -> str`
+- Depends on: <none>
+- Consumed by: finally/backend/app/llm/chat_service.py (fin-6jx)
+- Acceptance: NUL and control characters are removed; CRLF becomes LF; three or more newlines collapse to two; None and empty return ""; surrounding whitespace is trimmed.
+- Verify: `cd finally/backend && LLM_MOCK=true uv run pytest tests/test_llm.py -q`
+
+### fin-1bs: finally/backend/app/llm/prompts.py
+- Scope: `build_messages(history, user_message, prices, portfolio) -> list[dict]`. System prompt frames FinAlly as an AI trading assistant and injects live watchlist prices (`AAPL ($190.50)`) and portfolio state.
+- Architecture: SPEC llm-assistant sections 2, 3, 6.
+- Interfaces: `build_messages(...)`
+- Depends on: <none>
+- Consumed by: finally/backend/app/llm/chat_service.py (fin-6jx)
+- Acceptance: every watchlist ticker appears with its live price; portfolio cash and total value appear; history is preserved in order; user message is last.
+- Verify: `cd finally/backend && LLM_MOCK=true uv run pytest tests/test_llm.py -q`
+
+### fin-1rp: finally/backend/app/llm/client.py
+- Scope: `async def call_llm(messages) -> str` using LiteLLM via OpenRouter, direct HTTP fallback on failure or timeout, and deterministic mock when `LLM_MOCK=true`.
+- Architecture: architecture.md line 133; SPEC llm-assistant section 1.
+- Interfaces: `call_llm(messages) -> str`
+- Depends on: <none>
+- Consumed by: finally/backend/app/api/routes_chat.py (fin-3nv) via the injected completion provider
+- Acceptance: with `LLM_MOCK=true` no network call is made and output is deterministic; a LiteLLM failure triggers the HTTP fallback.
+- Verify: `cd finally/backend && LLM_MOCK=true uv run pytest tests/test_llm.py -q`
+
+### fin-6jx: finally/backend/app/llm/chat_service.py
+- Scope: `respond(completion, history, user_message, watchlist_prices, portfolio) -> str`. Builds messages, calls the injected completion, returns `clean_reply`.
+- Architecture: architecture.md §LLM; SPEC llm-assistant section 2.
+- Interfaces: `CompletionFn`, `respond(...) -> str`
+- Depends on: finally/backend/app/llm/parser.py (fin-ae9), finally/backend/app/llm/prompts.py (fin-1bs)
+- Consumed by: finally/backend/app/api/routes_chat.py (fin-3nv)
+- Acceptance: the injected completion is called exactly once with prompt messages; the return value passes through `clean_reply`; no direct import of `client.py`.
+- Verify: `cd finally/backend && LLM_MOCK=true uv run pytest tests/test_llm.py -q`
+
+### fin-bim: finally/backend/app/llm/__init__.py
+- Scope: package marker; no re-exports.
+- Architecture: architecture.md §llm package.
+- Interfaces: none.
+- Depends on: <none>
+- Consumed by: all `app.llm.*` imports (fin-6jx, fin-3nv)
+- Acceptance: the package imports without side effects.
+- Verify: `cd finally/backend && uv run python -c "import app.llm"`
+
+### fin-3nv: finally/backend/app/api/routes_chat.py
+- Scope: `POST /api/chat` with `ChatRequest {message, history}` and `ChatResponse {reply}`. Completion and state come from FastAPI dependencies.
+- Architecture: architecture.md canonical routes; SPEC api-contracts.
+- Interfaces: `router` with `POST /api/chat`
+- Depends on: finally/backend/app/llm/chat_service.py (fin-6jx)
+- Consumed by: finally/frontend/components/ChatAssistant.tsx (fin-dsp)
+- Acceptance: empty `message` is rejected by validation; a valid request returns 200 with `{reply}`.
+- Verify: `cd finally/backend && LLM_MOCK=true uv run pytest tests/test_llm.py -q`
+
+### fin-94f: finally/backend/tests/test_llm.py
+- Scope: backend tests for parser, prompts, chat_service, client mock mode, and the chat route.
+- Architecture: architecture.md test row; SPEC testing-and-e2e.
+- Interfaces: none.
+- Depends on: finally/backend/app/llm/parser.py (fin-ae9), finally/backend/app/llm/chat_service.py (fin-6jx), finally/backend/app/llm/client.py (fin-1rp), finally/backend/app/api/routes_chat.py (fin-3nv)
+- Consumed by: phase QA gate
+- Acceptance: tests cover the parser cases above, live prices in prompts, the injected-completion path, mock determinism, and the 200 and 422 route cases.
+- Verify: `cd finally/backend && LLM_MOCK=true uv run pytest tests/test_llm.py -q`
+
+### fin-dsp: finally/frontend/components/ChatAssistant.tsx
+- Scope: chat panel with input (aria-label "Chat message"), "Send" button, message list (aria-label "Chat messages"), role="alert" error text, and sanitization of stringified JSON replies.
+- Architecture: SPEC frontend-ui and llm-assistant section 5.
+- Interfaces: default export `ChatAssistant`
+- Depends on: finally/backend/app/api/routes_chat.py (fin-3nv), for the `{reply}` response shape
+- Consumed by: finally/frontend/components/ChatAssistant.test.tsx (fin-byu), finally/test/pages/chat.page.ts (fin-c3t)
+- Acceptance: raw JSON never renders in a bubble; errors render with role="alert".
+- Verify: `cd finally/frontend && npm run build`
 
 ### fin-c3t: finally/test/pages/chat.page.ts
-- Scope: Playwright page object for the chat panel: input, Send button, reply list, and alert.
-- Architecture: E2E page objects and testing-and-e2e spec.
-- Interfaces: `class ChatPage` with `send(text)` and `lastReply()`.
-- Depends on: finally/frontend/components/ChatAssistant.tsx
+- Scope: Playwright page object exposing `input`, `sendButton`, `messages`, `alert`, `send()`, `lastReply()`.
+- Architecture: architecture.md e2e page objects; SPEC testing-and-e2e.
+- Interfaces: `class ChatPage`
+- Depends on: finally/frontend/components/ChatAssistant.tsx (fin-dsp), for the selectors
 - Consumed by: finally/test/specs/chat.spec.ts
-- Acceptance: the page object locates the input by label `Chat message`, the Send button, and the `Chat messages` list; `lastReply()` returns the latest reply text or null.
-- Verify: `cd fin/mayor/rig && test -f finally/test/pages/chat.page.ts`
+- Acceptance: selectors match the component labels above; `lastReply()` returns null on an empty list.
+- Verify: `cd finally/test && npx tsc --noEmit`
 
-## Future considerations
-- architecture.md does not define `build_messages`, `clean_reply`, `respond`, or the chat route models. A later architecture amendment should record them.
-- Portfolio and trade execution from chat are out of this phase's required files.
+## Acceptance tightening
 
-## Rework amendments (plan_review)
+- Phase gate: `test -f` for all 10 paths, `LLM_MOCK=true uv run pytest tests/test_llm.py -q`, and `npm run build` must pass together.
+- The deferred trade and watchlist execution is excluded from this gate by design and tracked for its owning phase.
 
-### Queue and dependency order
-- Unresolved work runs first. fin-byu (ChatAssistant.test.tsx) is the only bead in progress and is blocked on the frontend Jest config, so it stays first in the unresolved queue.
-- Backend LLM beads run in dependency order: fin-bim (`app/llm/__init__.py`) and fin-1bs (`prompts.py`) and fin-ae9 (`parser.py`) and fin-1rp (`client.py`) come before fin-6jx (`chat_service.py`), which imports them. fin-3nv (`routes_chat.py`) and fin-94f (`test_llm.py`) come after fin-6jx.
-- Frontend beads run in order: fin-dsp (`ChatAssistant.tsx`) before fin-byu (`ChatAssistant.test.tsx`) and fin-c3t (`chat.page.ts`), since both import its exports.
+## Plan status (structured)
 
-### Blocker for fin-byu (outside this bead's scope)
-- `npx jest` fails before any test runs because `finally/frontend` has no Jest transform config (`jest.config.js` using next/jest with the jsdom environment).
-- That file is not in this phase's `required_files`, so this bead must not add it silently. The orchestrator or operator must either add `finally/frontend/jest.config.js` as an explicit scope change or widen fin-byu's scope.
-- Until then, fin-byu's Verify stays `test -f finally/frontend/components/ChatAssistant.test.tsx`. The phase gate (`npm run build`) is unaffected by the Jest blocker.
-
-### Acceptance tightening
-- Every bead's Verify is a file-existence check; behavior is proven by the shared phase gate (`LLM_MOCK=true uv run pytest tests/test_llm.py -q` and `npm run build`).
-- Behavioral acceptance per file is in the bead blocks above and must be met before the phase gate passes.
-
-### Plan status (structured)
-```json
+- Open implement beads: fin-byu (in progress); all others are closed and green.
+- Deferred to later phases: trade and watchlist auto-execution (SPEC llm-assistant sections 2 and 6).
