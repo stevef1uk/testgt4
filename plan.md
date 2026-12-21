@@ -107,6 +107,10 @@ Queue order: unresolved work first. Bead `fin-oma` (in progress) and `fin-82v` (
 - Acceptance:
   - With `MASSIVE_API_KEY` unset, the simulator is selected and a TestClient request to `GET /api/stream/prices` receives at least one `event: price` frame and an unnamed `data:` frame carrying ticker, price, previous_price, change, change_percent, timestamp and direction.
   - With a non-empty key, `MassiveProvider` is selected; the test makes no network call.
+  - SimulatorProvider (fin-e0q) produces strictly positive GBM prices for every ticker, and those prices change across successive ticks, with no network calls.
+  - Massive response parsing (fin-aru) maps a fixture Massive payload to the same price event shape as the simulator (ticker, price, previous_price, change, change_percent, timestamp, direction), with expected ticker and price values asserted and no network call.
+  - SimulatorProvider (fin-e0q) and MassiveProvider (fin-aru) satisfy the MarketDataProvider interface: isinstance/issubclass checks pass against the base class in finally/backend/app/market/base.py (fin-oma).
+  - PriceCache (fin-8ez) update, get and all return the most recent values.
 - Verify: `(cd finally/backend && uv run pytest tests/test_market.py -q)`
 
 ### fin-qvz: finally/backend/uv.lock
