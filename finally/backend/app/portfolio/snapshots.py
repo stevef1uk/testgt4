@@ -14,8 +14,6 @@ from typing import Any
 
 from app.market.cache import PriceCache
 
-RECORD_SNAPSHOT_VERSION = 1
-
 
 def compute_total_value(repo: Any, cache: PriceCache) -> float:
     """Return the current portfolio value without persisting a snapshot.

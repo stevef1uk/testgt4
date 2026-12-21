@@ -16,7 +16,7 @@ argument (``PortfolioRepository``).
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 from app.market.cache import PriceCache
@@ -42,7 +42,6 @@ class TradeResult:
     cash_balance: float | None = None
     position_quantity: float | None = None
     position_avg_cost: float | None = None
-    extra: dict[str, Any] = field(default_factory=dict)
 
 
 def _reject(ticker: str, side: str, quantity: float, error: str) -> TradeResult:

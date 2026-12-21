@@ -33,7 +33,7 @@ class TradeRequest(_TickerNormalizingModel):
 class TradeResponse(BaseModel):
     """Result of a filled trade."""
 
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="forbid")
 
     ticker: str
     side: Literal["buy", "sell"]
@@ -47,7 +47,7 @@ class TradeResponse(BaseModel):
 class PortfolioPosition(BaseModel):
     """One position entry inside ``PortfolioResponse``."""
 
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="forbid")
 
     ticker: str
     quantity: float
@@ -60,7 +60,7 @@ class PortfolioPosition(BaseModel):
 class PortfolioResponse(BaseModel):
     """``GET /api/portfolio`` response."""
 
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="forbid")
 
     cash_balance: float
     total_value: float
@@ -71,7 +71,7 @@ class PortfolioResponse(BaseModel):
 class HistoryPoint(BaseModel):
     """One timestamped portfolio value snapshot."""
 
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="forbid")
 
     recorded_at: str
     total_value: float
@@ -80,7 +80,7 @@ class HistoryPoint(BaseModel):
 class HistoryResponse(BaseModel):
     """``GET /api/portfolio/history`` response."""
 
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="forbid")
 
     snapshots: list[HistoryPoint] = Field(default_factory=list)
 
@@ -88,7 +88,7 @@ class HistoryResponse(BaseModel):
 class WatchlistItem(BaseModel):
     """One watchlist entry with live quote fields."""
 
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="forbid")
 
     ticker: str
     price: float
@@ -119,7 +119,7 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     """``POST /api/chat`` response."""
 
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="forbid")
 
     reply: str
     actions: list[dict[str, Any]] = Field(default_factory=list)
