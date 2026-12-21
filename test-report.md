@@ -1,35 +1,37 @@
-# Test Review — database-portfolio-engine
+# Test Review — watchlist-market-ui
 
 ## Summary
-All in-scope tests exist with real assertions; phase verify PASSED (33 passed, 1 warning).
-
-Verify command: `cd fin/mayor/rig && test -f .../prompt... && (cd finally/backend && uv run pytest tests/test_portfolio.py tests/test_portfolio_api.py -q)`
-Result: `33 passed, 1 warning in 0.35s` (exit 0).
-
-## Scope
-In-scope phases: database-portfolio-engine (active), project-foundation, project-foundation-support, core-market-infrastructure.
-Deferred (out of scope, not evaluated): watchlist-market-ui, portfolio-visualisation-trading, ai-trading-assistant, application-polish, testing-release.
+Phase verify exited 0 (6 pytest passed; `npm run build` green). Repaired spec `finally/test/specs/watchlist.spec.ts` covers 8 of 9 scenarios. The SSE flash scenario is not adequately covered. Future phases deferred.
 
 ## Per-requirement results
 
-### database-portfolio-engine — trade engine (unit) — PASS
-- Test file: finally/backend/tests/test_portfolio.py (10963 bytes, 22 test functions)
-- Coverage: buy deducts cash / creates position / zero-fee (lines 139-177), weighted avg cost (158-170), insufficient cash rejection with no mutation (179-187), non-positive quantity (190-197), unknown ticker (200-204), invalid side (207-210), sell reduces/removes position (213-237), no short selling (240-252), total value + snapshot persistence (258-288).
-- Verify result: PASS
+### Re-add AAPL does not duplicate — PASS
+- Test file: finally/test/specs/watchlist.spec.ts
+- Evidence: {"file":"finally/test/specs/watchlist.spec.ts","line":42,"excerpt":"    await expect(page.getByTestId(\"watchlist-row-AAPL\")).toHaveCount(1);"}
 
-### database-portfolio-engine — API routes (integration) — PASS
-- Test file: finally/backend/tests/test_portfolio_api.py (7703 bytes, 11 test functions)
-- Coverage: canonical route introspection (53-67), GET /api/portfolio empty + mark-to-market (69-100), POST trade buy/sell shapes (106-140), 4xx error behaviors and history snapshots.
-- Verify result: PASS
+### Price matches $[\d,.]+ — PASS
+- Evidence: {"file":"finally/test/specs/watchlist.spec.ts","line":55,"excerpt":"        return texts.some((t) => /\$[\\d,.]+/.test(t));"}
 
-### project-foundation — PASS
-- Test file: finally/backend/tests/test_health.py (6330 bytes, 14 test functions) — exists, substantive content.
+### Price flashes green/red after SSE push — FAIL
+- Evidence: {"file":"finally/test/specs/watchlist.spec.ts","line":66,"excerpt":"    await expect(flash.first()).toBeAttached({ timeout: 10000 });"}
+- Notes: The test only checks that a `green` or `red` class is attached somewhere in the AAPL row. It does not trigger or observe an SSE push, and it does not check that the class changes on a price element. Static colour classes would satisfy it.
 
-### project-foundation-support — PASS
-- Test file: finally/backend/tests/test_schema.py (18523 bytes, 22 test functions) — exists, substantive content.
+### Sparkline SVG per row — PASS
+- Evidence: {"file":"finally/test/specs/watchlist.spec.ts","line":77,"excerpt":"      await expect(rows.nth(i).locator(\"svg\").first()).toBeVisible();"}
 
-### core-market-infrastructure — PASS
-- Test file: finally/backend/tests/test_market.py (7824 bytes, 18 test functions) — exists, substantive content.
+### Header FinAlly heading and connection status — PASS
+- Evidence: {"file":"finally/test/specs/watchlist.spec.ts","line":84,"excerpt":"    await expect(header).toContainText(\"FinAlly\");"}
+- Evidence: {"file":"finally/test/specs/watchlist.spec.ts","line":85,"excerpt":"    await expect(page.getByTestId(\"connection-status\")).toBeVisible();"}
+
+### Sidebar landmark visible — PASS
+- Evidence: {"file":"finally/test/specs/watchlist.spec.ts","line":90,"excerpt":"    await expect(page.getByTestId(\"sidebar\")).toBeVisible();"}
+
+### MarketOverview 10 tiles, price change within 5s — PASS
+- Evidence: {"file":"finally/test/specs/watchlist.spec.ts","line":96,"excerpt":"    await expect(tiles).toHaveCount(10);"}
+- Evidence: {"file":"finally/test/specs/watchlist.spec.ts","line":102,"excerpt":"      .not.toBe(initial);"}
+
+### PriceChart label switches AAPL to MSFT — PASS
+- Evidence: {"file":"finally/test/specs/watchlist.spec.ts","line":114,"excerpt":"    await expect(chart.getByText(\"AAPL\", { exact: true })).toHaveCount(0);"}
 
 ## Overall assessment
-PASS. All in-scope requirement rows map to existing test files with real assertions; phase verify exits green. Future-phase rows are deferred. Next: QA sign-off.
+Failure. Repair the flash scenario in finally/test/specs/watchlist.spec.ts: trigger or wait for an SSE price update, then assert the price element's class transitions to the green or red flash class and back. Owning bead: fin-82q.
