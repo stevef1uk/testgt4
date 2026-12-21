@@ -108,3 +108,22 @@ test -f finally/backend/app/llm/__init__.py && test -f finally/backend/app/llm/c
 ## Future considerations
 - architecture.md does not define `build_messages`, `clean_reply`, `respond`, or the chat route models. A later architecture amendment should record them.
 - Portfolio and trade execution from chat are out of this phase's required files.
+
+## Rework amendments (plan_review)
+
+### Queue and dependency order
+- Unresolved work runs first. fin-byu (ChatAssistant.test.tsx) is the only bead in progress and is blocked on the frontend Jest config, so it stays first in the unresolved queue.
+- Backend LLM beads run in dependency order: fin-bim (`app/llm/__init__.py`) and fin-1bs (`prompts.py`) and fin-ae9 (`parser.py`) and fin-1rp (`client.py`) come before fin-6jx (`chat_service.py`), which imports them. fin-3nv (`routes_chat.py`) and fin-94f (`test_llm.py`) come after fin-6jx.
+- Frontend beads run in order: fin-dsp (`ChatAssistant.tsx`) before fin-byu (`ChatAssistant.test.tsx`) and fin-c3t (`chat.page.ts`), since both import its exports.
+
+### Blocker for fin-byu (outside this bead's scope)
+- `npx jest` fails before any test runs because `finally/frontend` has no Jest transform config (`jest.config.js` using next/jest with the jsdom environment).
+- That file is not in this phase's `required_files`, so this bead must not add it silently. The orchestrator or operator must either add `finally/frontend/jest.config.js` as an explicit scope change or widen fin-byu's scope.
+- Until then, fin-byu's Verify stays `test -f finally/frontend/components/ChatAssistant.test.tsx`. The phase gate (`npm run build`) is unaffected by the Jest blocker.
+
+### Acceptance tightening
+- Every bead's Verify is a file-existence check; behavior is proven by the shared phase gate (`LLM_MOCK=true uv run pytest tests/test_llm.py -q` and `npm run build`).
+- Behavioral acceptance per file is in the bead blocks above and must be met before the phase gate passes.
+
+### Plan status (structured)
+```json
