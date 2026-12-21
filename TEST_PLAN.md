@@ -226,21 +226,117 @@ Assertions:
 
 ### core-market-infrastructure
 
-Requirement: `MarketDataProvider` abstract interface, GBM `SimulatorProvider`, `MassiveProvider` REST parsing, shared `PriceCache`, background poller, and `GET /api/stream/prices` emitting both named `event: price` and unnamed `data:` frames.
+Requirement: `finally/backend/app/market/base.py` exports `MarketDataProvider`, an abstract base declaring `start`, `stop`, `add_ticker` and `remove_ticker`; `SimulatorProvider` and `MassiveProvider` both subclass it and the base cannot be instantiated directly (architecture ownership table; docs/specs/market-data.md §1).
 Level: unit
 Test file: finally/backend/tests/test_market.py
-Bead ID: pending
+Bead ID: fin-82v
 Phase: core-market-infrastructure
 Scenarios:
-- `SimulatorProvider` and `MassiveProvider` both subclass `MarketDataProvider` and implement `start`/`stop`/`add_ticker`/`remove_ticker`; base class cannot be instantiated directly.
-- Simulator GBM produces positive prices starting from realistic seeds and updates on tick.
-- Massive REST response parsing yields the shared quote format (price, previous_price, change, change_percent, direction).
-- `PriceCache.update`/`get`/`all` store latest price, previous price, change, direction.
-- `price_event_stream(cache)` yields both an `event: price` frame and a plain `data: {...}` frame whose JSON carries ticker/price/change/direction/timestamp.
+- `MarketDataProvider` is importable from `app.market.base` and is an ABC declaring `start`, `stop`, `add_ticker`, `remove_ticker`.
+- Instantiating `MarketDataProvider()` directly raises `TypeError` (abstract methods unimplemented).
+- `SimulatorProvider` and `MassiveProvider` are both subclasses/instances of `MarketDataProvider`.
+- `finally/backend/app/market/__init__.py` re-exports the package surface (`MarketDataProvider`, `PriceCache`, `SimulatorProvider`, `MassiveProvider`, `price_event_stream` / poller entry points) so downstream phases import from `app.market`, and the package imports cleanly without DB or network side effects.
 Assertions:
-- Abstract base raises `TypeError`; both providers are instances of it.
-- Simulated prices are > 0 and change between ticks; `direction` is one of `up`/`down`/`flat`.
-- Stream output contains `event: price` and decodes to a payload with the required keys.
+- `issubclass(SimulatorProvider, MarketDataProvider)` and `issubclass(MassiveProvider, MarketDataProvider)`.
+- `pytest.raises(TypeError)` when calling `MarketDataProvider()`.
+- `set(d['name'] for d in ...)` over the base class declares exactly `{'start','stop','add_ticker','remove_ticker'}` as abstract methods.
+- `import app.market` exposes the expected public names (each is a class/callable or async function, not `None`), and importing the package performs no file I/O or HTTP calls.
+
+### core-market-infrastructure
+
+Requirement: `SimulatorProvider` generates prices with Geometric Brownian Motion from realistic seed prices for the ten watchlist tickers (AAPL ~$190, GOOGL ~$175, MSFT, AMZN, TSLA, NVDA, META, JPM, V, NFLX), updates at ~500ms intervals as an in-process background task, produces correlated moves across tickers, and emits occasional random 2–5% event jumps (docs/specs/market-data.md §2).
+Level: unit
+Test file: finally/backend/tests/test_market.py
+Bead ID: fin-82v
+Phase: core-market-infrastructure
+Scenarios:
+- Seed prices exist for all ten tickers and are in the realistic range (AAPL ≈ 190, GOOGL ≈ 175; all > 0, not equal/placeholder constants).
+- A GBM tick keeps prices positive and changes them; per-ticker drift/volatility parameters are configurable and reproducibility is deterministic with a fixed seed/RNG.
+- Tick interval is ~500ms (configurable interval constant/method equals 500ms by default and a short-interval test run completes in bounded time rather than 0.5s per manual step).
+- Correlated moves: driving a tech-ticker price change moves other tech tickers in the same direction more often than not (a shared market/tech factor), verified over multiple simulated ticks.
+- Random events: over a bounded number of ticks (or with an injected RNG stub that forces an event) a ticker receives a sudden 2–5% move, and the event is exposed on the updated quote.
+- `add_ticker`/`remove_ticker` mutate the tracked ticker set; `start` launches the background task and `stop` cancels it cleanly.
+Assertions:
+- Every generated price `> 0`; at least one ticker's price differs between two consecutive ticks.
+- With a fixed RNG seed, two simulator instances produce identical tick sequences (determinism); with event injection, an event quote's absolute percent move is within `[2%, 5%]`.
+- `direction` on every quote is one of `{"up","down","flat"}` and matches the sign of `price - previous_price` (flat only when equal).
+- After `add_ticker('XYZ')` the ticker appears in `all()` output; after `remove_ticker` it no longer does; after `stop` the background task no longer writes to the cache.
+
+### core-market-infrastructure
+
+Requirement: `MassiveProvider` polls the Massive REST API (not WebSocket) for the union of all watched tickers on a configurable interval — 15s for free tier, 2–15s for paid tiers — and parses REST responses into the same quote format as the simulator (price, previous_price, change, change_percent, direction, timestamp) (docs/specs/market-data.md §3).
+Level: unit
+Test file: finally/backend/tests/test_market.py
+Bead ID: fin-82v
+Phase: core-market-infrastructure
+Scenarios:
+- The poll interval is configurable and defaults to 15 seconds when the tier/key is free (interval constant/property value, not a hardcoded per-tick sleep loop).
+- The request universe is the union of tickers added via `add_ticker` across all callers: adding AAPL and MSFT then removing AAPL requests only MSFT; no duplicates in the requested ticker list.
+- A valid REST fixture response (stubbed HTTP transport / monkeypatched fetch) parses into quotes carrying `price`, `previous_price`, `change`, `change_percent`, `direction`, `timestamp` in the shared quote shape.
+- Malformed REST responses — HTTP 500/429, non-JSON body, empty body, JSON missing the price field, or non-numeric price — do not raise out of the poll loop: the provider logs/skips, leaves the cached value unchanged, and continues polling.
+- `start` launches the polling task and `stop` cancels it cleanly.
+Assertions:
+- Default poll interval equals 15s (and an injected configurable interval is honoured in the request schedule).
+- Captured outbound request ticker set equals the union of watched tickers, is duplicate-free, and reflects `add_ticker`/`remove_ticker` changes.
+- Parsed quote keys equal the shared quote key set and `direction` is consistent with `change`.
+- For each malformed fixture, the poll call returns without exception, the cache value is unchanged, and a subsequent valid fixture still updates the cache.
+- Stub HTTP/transport is used for all Massive tests — no real network call occurs.
+
+### core-market-infrastructure
+
+Requirement: `finally/backend/app/market/cache.py` exports `PriceCache` (`update`, `get`, `all`) holding, per ticker, latest price, previous price, change, change percent, direction (`up`/`down`/`flat`) and timestamp, written by the background task and read by SSE/portfolio/LLM (docs/specs/market-data.md §4; architecture ownership table).
+Level: unit
+Test file: finally/backend/tests/test_market.py
+Bead ID: fin-82v
+Phase: core-market-infrastructure
+Scenarios:
+- `update(ticker, price)` on an empty cache stores `previous_price == price` (or None) with `change == 0`, `direction == 'flat'`, and a timestamp.
+- A subsequent `update(ticker, new_price)` sets `previous_price` to the prior price, computes `change = new - previous`, `change_percent = change / previous * 100`, and `direction` `up`/`down`/`flat` matching the sign.
+- `get(ticker)` returns the full quote object for a present ticker and `None` (not a placeholder dict or invented zero quote) for an unknown/missing ticker.
+- `all()` returns a mapping/listing of every tracked ticker's latest quote with all seven fields present.
+- Cache stores are isolated per ticker and overwrite (not append) prior quotes.
+Assertions:
+- Returned quote exposes `ticker`, `price`, `previous_price`, `change`, `change_percent`, `direction`, `timestamp` keys with correct numeric types.
+- `cache.get('UNKNOWN') is None`.
+- Computed `change`, `change_percent` and `direction` match the arithmetic for an up-move, a down-move, and a same-price update (`flat`).
+- `set(cache.all().keys())` equals the tickers fed to `update`, and each row carries all required fields.
+
+### core-market-infrastructure
+
+Requirement: `finally/backend/app/market/stream.py` exports `price_event_stream(cache) -> AsyncIterator[str]`, the SSE source for `GET /api/stream/prices`, emitting at ~500ms–1s cadence a complete named frame (`event: price\ndata: {...}\n\n`) AND a standard unnamed `data: {...}\n\n` frame, each JSON payload carrying `ticker`, `price`, `previous_price`, `change`, `change_percent`, `timestamp`, `direction` (docs/specs/market-data.md §5; architecture ownership table).
+Level: unit
+Test file: finally/backend/tests/test_market.py
+Bead ID: fin-82v
+Phase: core-market-infrastructure
+Scenarios:
+- Feed a populated `PriceCache`; consume the first frames from `price_event_stream(cache)` and confirm a complete named frame: `event: price` line followed by a `data: {json}` line, terminated by the blank-line SSE separator.
+- The same emission also yields an unnamed frame (`data: {json}` with no `event:` line) for `source.onmessage` compatibility (W3C dispatch compatibility rule).
+- Payload JSON of both frames decodes to the full quote object (all seven keys) for tracked tickers.
+- Emitted frame cadence is within ~500ms–1s (configurable interval, default in that range); the generator yields continuously while the cache is updated and terminates when cancelled/finished.
+- SSE frame serialization is newline-safe: JSON payload is a single line, frame ends with `\n\n`, and no frame is partially written.
+Assertions:
+- Named-frame regex matches `^event: price\ndata: (.+)\n\n` and its `json.loads` group has keys `{ticker, price, previous_price, change, change_percent, timestamp, direction}`.
+- One of the yielded frames has no `event:` prefix and its `data:` JSON parses to the same key set.
+- `direction` ∈ `{'up','down','flat'}` and matches sign of `change`.
+- Default emission interval constant is in `[0.5, 1.0]` seconds (inclusive).
+
+### core-market-infrastructure
+
+Requirement: `finally/backend/app/market/poller.py` exports `async def run_market_task(provider, cache)` plus the 30-second snapshot loop helper; the market task starts the provider, pumps its quotes into the shared `PriceCache`, and both loops support clean lifecycle management — startup, cooperative cancellation and shutdown without leaking tasks (architecture ownership table; SPEC.md item 2/3; docs/specs/market-data.md §2).
+Level: unit
+Test file: finally/backend/tests/test_market.py
+Bead ID: fin-82v
+Phase: core-market-infrastructure
+Scenarios:
+- `run_market_task(fake_provider, cache)` awaits the provider's start, subscribes to its quotes (or its pushed callback), and writes them into the shared cache so `cache.get(ticker)` reflects provider updates.
+- `run_market_task` is a coroutine that runs until cancelled; cancelling the task raises `asyncio.CancelledError` at the task boundary, calls provider `stop()`/cleanup, and leaves no pending asyncio tasks behind.
+- A provider failure (exception from provider start/poll) is surfaced or logged without hanging the event loop, and the cache stays consistent.
+- The 30-second snapshot loop helper sleeps a configurable 30s interval by default, calls the snapshot callback once per interval, and is cancellable; it is idle/no-op when the snapshot callback is unset (snapshot wiring lands with the repository phase rather than failing in this phase).
+Assertions:
+- After `run_market_task` processes a provider tick, `cache.get(ticker)['price']` equals the provider's published price.
+- Task cancellation completes within a short bound (`await asyncio.wait_for`), `provider.stop()` was called (flag set on the fake provider), and there are no leftover tasks in `asyncio.all_tasks()` beyond the current task.
+- Snapshot-loop default interval equals 30 seconds and with an injected short interval the callback is invoked at least twice over a bounded run, then stops after cancellation.
+- A provider raising during startup/poll does not leave a stuck task or corrupt cache entries.
 
 ### database-portfolio-engine
 
