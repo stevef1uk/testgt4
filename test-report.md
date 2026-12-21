@@ -1,52 +1,39 @@
-# Test Review — Core Market Infrastructure
+# Test Review — Database & Portfolio Engine
 
 ## Summary
 All in-scope tests pass; phase verify passed (exit 0). Future phases deferred.
 
 ## In-scope phases
-- project-foundation (completed): test files present, non-empty.
-- project-foundation-support (completed): test files present, non-empty.
-- core-market-infrastructure (active): 18 tests in `finally/backend/tests/test_market.py`, all substantive.
+- project-foundation (completed): finally/backend/tests/test_health.py present, non-empty.
+- project-foundation-support (completed): finally/backend/tests/test_schema.py present, non-empty.
+- core-market-infrastructure (completed): finally/backend/tests/test_market.py present, non-empty.
+- database-portfolio-engine (active): test_portfolio.py and test_portfolio_api.py present, substantive.
 
 ## Phase verify
-`test -f finally/backend/app/market/{__init__,base,simulator,massive_client,cache,stream,poller}.py && test -f finally/backend/tests/test_market.py && test -f finally/backend/uv.lock && (cd finally/backend && uv run pytest tests/test_market.py -q)`
--> 18 passed in 0.06s, exit 0.
+`test -f finally/backend/app/db/__init__.py && test -f finally/backend/app/db/connection.py && test -f finally/backend/app/portfolio/__init__.py && test -f finally/backend/app/portfolio/repository.py && test -f finally/backend/app/portfolio/engine.py && test -f finally/backend/app/portfolio/snapshots.py && test -f finally/backend/app/api/schemas.py && test -f finally/backend/app/api/routes_portfolio.py && test -f finally/backend/tests/test_portfolio.py && test -f finally/backend/tests/test_portfolio_api.py && (cd finally/backend && uv run pytest tests/test_portfolio.py tests/test_portfolio_api.py -q)`
+-> 32 passed, exit 0.
 
 ## Per-requirement results (active phase)
-### MarketDataProvider abstract / provider subclasses — PASS
-- `test_market_data_provider_is_abstract` (TypeError on direct instantiation),
-  `test_providers_subclass_market_data_provider`, `test_providers_expose_interface_methods`;
-  package re-exports exercised by the module-level `from app.market import (...)`.
+### Market-order trade engine — PASS
+- finally/backend/tests/test_portfolio.py
+- Buy deducts cash / creates position / trade row; weighted average cost; zero fee;
+  insufficient cash rejected without mutation; non-positive qty, unknown ticker, invalid side
+  rejected; sell credits cash and removes position at zero; partial sell keeps avg cost;
+  short selling rejected without mutation; total value + snapshot recorded after trade.
+- Verify result: passed (32 passed).
 
-### SimulatorProvider GBM / seed prices / events — PASS
-- `test_simulator_seed_prices_realistic` (10 tickers + AAPL/GOOGL ranges),
-  `test_simulator_prices_positive_and_change`, `test_simulator_reports_direction_and_percent`,
-  `test_simulator_event_moves_are_possible`, `test_simulator_add_remove_ticker`.
-- Note: fixed-seed determinism and cross-ticker correlation are not separately asserted.
-
-### MassiveProvider REST polling / parsing — PASS
-- `test_massive_free_tier_default_interval` (15.0), `test_massive_single_quote_parsing`,
-  `test_massive_multi_ticker_parsing`, `test_massive_malformed_payload_does_not_crash`,
-  `test_massive_empty_payload_does_not_crash`. Stubbed session, no network.
-- Note: union-of-watched-tickers request-set assertion is not asserted against the stub.
-
-### PriceCache — PASS
-- `test_cache_update_records_fields`, `test_cache_direction_up_down_flat`,
-  `test_cache_get_and_all`.
-
-### SSE stream — PASS
-- `test_sse_stream_yields_named_and_unnamed_frames` asserts `event: price` frame plus
-  data payload with all seven quote keys and a valid `direction`.
-
-### Poller / task lifecycle — PASS
-- `test_poller_populates_cache_and_stops_cleanly` asserts cache population, cancellation
-  raising CancelledError, and clean provider shutdown.
-- Note: `run_snapshot_task` 30s snapshot helper is not covered by a dedicated test.
+### Portfolio API routes — PASS
+- finally/backend/tests/test_portfolio_api.py
+- test_router_defines_exactly_the_canonical_routes; GET /api/portfolio (empty + marked-to-market);
+  POST /api/portfolio/trade buy/sell success shapes; rejections return 4xx with error and no
+  state change; request validation errors; GET /api/portfolio/history (empty list and one
+  snapshot per trade chronologically).
+- Verify result: passed.
 
 ## Deferred (out of scope)
-database-portfolio-engine, watchlist-market-ui, portfolio-visualisation-trading,
-ai-trading-assistant, application-polish, testing-release — deferred to their delivery phases.
+watchlist-market-ui, portfolio-visualisation-trading, ai-trading-assistant, application-polish,
+testing-release — deferred to their delivery phases. No future-phase test files required here.
 
 ## Overall assessment
-Phase verify green; the active-phase test file exists with real content assertions covering
-every core-market-infrastructure requirement row. Minor sub-assertion gaps noted above.
+Phase verify green. In-scope test files exist, contain real assertions (no TODO/FIXME/assert True),
+and cover every requirement row of the active phase database-portfolio-engine. PASS.
