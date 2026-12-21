@@ -343,7 +343,7 @@ Assertions:
 Requirement: Market-order trade engine with zero fees, weighted average cost, and no short selling; invalid trades return 4xx and leave state unchanged; snapshots recorded after each trade.
 Level: unit
 Test file: finally/backend/tests/test_portfolio.py
-Bead ID: pending
+Bead ID: n/a
 Phase: database-portfolio-engine
 Scenarios:
 - Buy 10 AAPL at $100: cash decreases by 1000, position quantity 10, `avg_cost == 100`.
@@ -363,7 +363,7 @@ Assertions:
 Requirement: Routes `GET /api/portfolio`, `POST /api/portfolio/trade`, `GET /api/portfolio/history` wired through `routes_portfolio.py` and the Pydantic models in `schemas.py`.
 Level: integration
 Test file: finally/backend/tests/test_portfolio_api.py
-Bead ID: pending
+Bead ID: n/a
 Phase: database-portfolio-engine
 Scenarios:
 - `GET /api/portfolio` returns cash balance, total value, unrealized P&L, and positions list with ticker/quantity/avg_cost/current_price/unrealized_pnl.
@@ -380,7 +380,7 @@ Assertions:
 Requirement: Routes `GET /api/watchlist`, `POST /api/watchlist`, `DELETE /api/watchlist/{ticker}` with duplicate adds handled without duplicate rows.
 Level: integration
 Test file: finally/backend/tests/test_watchlist_api.py
-Bead ID: pending
+Bead ID: n/a
 Phase: watchlist-market-ui
 Scenarios:
 - `GET /api/watchlist` returns the seeded ten tickers with latest prices, previous price, change and change percent.
@@ -396,7 +396,7 @@ Assertions:
 Requirement: Frontend `Watchlist`, `MarketOverview`, `Header`, `Sidebar`, `PriceChart` render live ticker rows with `$` prices, flash animation, sparklines, add/remove controls, and clicking a ticker selects the chart.
 Level: ui
 Test file: finally/test/specs/watchlist.spec.ts
-Bead ID: pending
+Bead ID: n/a
 Phase: watchlist-market-ui
 Scenarios:
 - Type `PYPL` into the add-ticker control and submit → `PYPL` row appears.
@@ -414,7 +414,7 @@ Assertions:
 Requirement: Manual trade flow end to end: buy/sell update cash, positions, total value and record snapshots; insufficient cash and overselling rejected.
 Level: integration
 Test file: finally/backend/tests/test_trading_flow.py
-Bead ID: pending
+Bead ID: n/a
 Phase: portfolio-visualisation-trading
 Scenarios:
 - Buy 10 AAPL then sell 5 → position quantity 5, cash equals the expected net, portfolio value updated.
@@ -431,7 +431,7 @@ Assertions:
 Requirement: `PortfolioSummary`, `TradingPanel`, `PositionsTable`, `PnlChart`, `PortfolioHeatmap` render with the spec `data-testid` values and the browser trade workflow works.
 Level: ui
 Test file: finally/test/specs/trading.spec.ts
-Bead ID: pending
+Bead ID: n/a
 Phase: portfolio-visualisation-trading
 Scenarios:
 - Buy 10 `AAPL` through the trading panel → cash decreases by `10 × price` and the position row shows quantity 10.
@@ -447,7 +447,7 @@ Assertions:
 Requirement: Portfolio visualisations — PositionsTable, PortfolioHeatmap, PnlChart and PortfolioSummary — render spec `data-testid` elements sized/colored by P&L from live portfolio data.
 Level: ui
 Test file: finally/test/specs/portfolio.spec.ts
-Bead ID: pending
+Bead ID: n/a
 Phase: portfolio-visualisation-trading
 Scenarios:
 - Positions table shows ticker, quantity, avg cost after a buy.
@@ -464,7 +464,7 @@ Assertions:
 Requirement: `POST /api/chat` injects live prices/portfolio context, returns clean natural-language text, parses multi-key structured output, auto-executes valid trades and watchlist changes, surfaces validation errors, and is deterministic under `LLM_MOCK=true`.
 Level: integration
 Test file: finally/backend/tests/test_llm.py
-Bead ID: pending
+Bead ID: n/a
 Phase: ai-trading-assistant
 Scenarios:
 - With `LLM_MOCK=true`, `POST /api/chat` returns a deterministic non-empty `message` and never a raw `{...}` JSON string.
@@ -482,7 +482,7 @@ Assertions:
 Requirement: `ChatAssistant.tsx` sanitizes/unwraps stringified JSON so raw `{...}` never renders, and shows the thinking indicator while pending.
 Level: unit
 Test file: finally/frontend/components/ChatAssistant.test.tsx
-Bead ID: pending
+Bead ID: n/a
 Phase: ai-trading-assistant
 Scenarios:
 - Rendering an assistant message containing stringified JSON shows the natural-language reply only.
@@ -498,7 +498,7 @@ Assertions:
 Requirement: `page.tsx` mounts all eight core components simultaneously and the complete chat, SSE, navigation and happy-path journeys work against the live app.
 Level: ui
 Test file: finally/test/specs/mvp.spec.ts
-Bead ID: pending
+Bead ID: n/a
 Phase: application-polish
 Scenarios:
 - Load → ten tickers visible → buy 5 AAPL → verify position → sell 3 AAPL → verify cash → add PYPL → remove NFLX → chat "What's my portfolio?" → verify reply → verify heatmap.
@@ -510,7 +510,7 @@ Assertions:
 Requirement: AI chat panel behaviour (send, response, trade/watchlist execution via chat, mock determinism, loading spinner) and SSE streaming/reconnection plus ticker-selection navigation.
 Level: ui
 Test file: finally/test/specs/chat.spec.ts
-Bead ID: pending
+Bead ID: n/a
 Phase: application-polish
 Scenarios:
 - Type "What's my portfolio value?" and send → user message shown, input cleared, non-empty assistant reply (never raw JSON).
@@ -526,7 +526,7 @@ Assertions:
 Requirement: SSE streaming over `GET /api/stream/prices` updates ticker prices within seconds, reconnects automatically after disconnect, and reflects connection state in the header indicator.
 Level: ui
 Test file: finally/test/specs/sse.spec.ts
-Bead ID: pending
+Bead ID: n/a
 Phase: application-polish
 Scenarios:
 - `EventSource` connects and `connection-status` turns green.
