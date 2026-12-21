@@ -59,11 +59,24 @@ test.describe("watchlist", () => {
 
   test("a price element flashes green or red after an SSE push", async ({ page }) => {
     await page.goto("/");
-    const row = page.getByTestId("watchlist-row-AAPL");
-    await expect(row).toBeVisible();
+    // Price span is the first span inside the AAPL watchlist row.
+    const price = page.getByTestId("watchlist-row-AAPL").locator("span").first();
+    await expect(price).toBeVisible();
+    const initialText = await price.innerText();
 
-    const flash = row.locator('[class*="green"], [class*="red"]');
-    await expect(flash.first()).toBeAttached({ timeout: 10000 });
+    // Wait for an SSE-driven price update to reach the DOM. The update must
+    // change the displayed text AND leave the element in the green/red flash
+    // state, so a static colour class alone cannot satisfy this check.
+    await expect
+      .poll(
+        async () => {
+          const text = await price.innerText();
+          const cls = (await price.getAttribute("class")) ?? "";
+          return text !== initialText && /text-(green|red)-400/.test(cls);
+        },
+        { timeout: 20000, intervals: [250] }
+      )
+      .toBe(true);
   });
 
   test("each watchlist row contains an SVG sparkline", async ({ page }) => {
