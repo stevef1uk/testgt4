@@ -96,7 +96,7 @@ def execute_trade(
 
     if side_norm == "buy":
         cost = qty * price
-        if cost > cash + 1e-9:
+        if cost > cash:
             return _reject(
                 symbol,
                 side_norm,
@@ -134,7 +134,7 @@ def execute_trade(
     # ---- sell ----
     existing = repo.get_position(symbol)
     owned = float(existing["quantity"]) if existing is not None else 0.0
-    if existing is None or qty > owned + 1e-9:
+    if existing is None or qty > owned:
         return _reject(
             symbol,
             side_norm,
@@ -148,7 +148,7 @@ def execute_trade(
     avg_cost = float(existing["avg_cost"])
 
     repo.set_cash_balance(new_cash)
-    if remaining <= 1e-9:
+    if remaining <= 0.0:
         repo.delete_position(symbol)
         remaining = 0.0
     else:

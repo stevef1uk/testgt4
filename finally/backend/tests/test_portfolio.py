@@ -286,3 +286,24 @@ def test_record_snapshot_persists_value(
     snaps = repo.list_snapshots()
     assert len(snaps) == 1
     assert snaps[0]["total_value"] == pytest.approx(10000.0)
+
+
+# ----------------------------------------------------------------------
+# chat message CRUD
+# ----------------------------------------------------------------------
+def test_chat_messages_insert_and_list(repo: PortfolioRepository) -> None:
+    assert repo.list_chat_messages() == []
+
+    first_id = repo.insert_chat_message("user", "buy 10 AAPL")
+    second_id = repo.insert_chat_message(
+        "assistant", "Bought 10 AAPL", actions='[{"type":"TRADE"}]'
+    )
+    assert second_id > first_id
+
+    messages = repo.list_chat_messages()
+    assert [m["role"] for m in messages] == ["user", "assistant"]
+    assert messages[0]["content"] == "buy 10 AAPL"
+    assert messages[0]["actions"] is None
+    assert messages[1]["content"] == "Bought 10 AAPL"
+    assert messages[1]["actions"] == '[{"type":"TRADE"}]'
+    assert all("created_at" in m and "id" in m for m in messages)

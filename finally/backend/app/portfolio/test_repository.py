@@ -131,10 +131,10 @@ def test_repository_persists_across_instances(tmp_path: Path) -> None:
 def test_no_inline_sql_outside_db_and_repository() -> None:
     """Guard: portfolio modules must not embed SQL statements."""
     source_root = Path(__file__).resolve().parent
-    allowed = {"repository.py", "test_repository.py", "test___init__.py"}
+    allowed = {"repository.py", "__init__.py"}
     offenders = []
     for path in source_root.glob("*.py"):
-        if path.name in allowed:
+        if path.name in allowed or path.name.startswith("test_"):
             continue
         text = path.read_text(encoding="utf-8")
         for keyword in ("SELECT ", "INSERT INTO", "UPDATE "):

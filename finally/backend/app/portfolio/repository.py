@@ -53,8 +53,7 @@ class PortfolioRepository:
 
     def set_cash_balance(self, cash_balance: float) -> None:
         self._conn.execute(
-            "UPDATE users_profile SET cash_balance = ?, "
-            "updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
+            "UPDATE users_profile SET cash_balance = ? WHERE id = ?",
             (float(cash_balance), self.user_id),
         )
         self._conn.commit()
