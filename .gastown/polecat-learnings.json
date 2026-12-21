@@ -41,13 +41,6 @@
     },
     {
       "stack": "python",
-      "rule": "QA lesson: Root cause: The database package marker file finally/backend/app/db/__init__.py exports __version__ = \"0.1.0\" which contradict...",
-      "source": "qa_rework",
-      "hits": 1,
-      "updated_at": "2026-12-21T16:17:39Z"
-    },
-    {
-      "stack": "python",
       "rule": "QA lesson: {\"summary\":\"Stage 1 — Spec compliance: passed; the configured verification completed with 33 tests passing",
       "source": "qa_rework",
       "hits": 1,
@@ -59,6 +52,13 @@
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-12-21T16:58:00Z"
+    },
+    {
+      "stack": "python",
+      "rule": "QA lesson: {\"summary\":\"Stage 1: browser verification failed",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-12-21T17:01:28Z"
     }
   ]
 }
