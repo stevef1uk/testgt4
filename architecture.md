@@ -404,11 +404,11 @@ Base images:
 - Stage 2 (runtime): `python:3.12-slim`
 
 Multi-stage build steps:
-1. Stage 1 `frontend-builder` (`node:20-slim`): copies `finally/frontend/package.json`, `finally/frontend/tsconfig.json`, `finally/frontend/next.config.js`, `finally/frontend/next-env.d.ts`, `finally/frontend/app/`, and `finally/frontend/components/`; runs `npm install --ignore-scripts && npm run build`; the static export is written to `/build/finally/frontend/out`.
-2. Stage 2 runtime (`python:3.12-slim`): installs `uv`; copies `finally/backend/pyproject.toml` and `finally/backend/app/`; runs `uv sync --no-dev`; copies the export with `COPY --from=frontend-builder /build/finally/frontend/out /app/frontend/out`.
+1. Stage 1 `frontend-builder` (`node:20-slim`): copies the whole `finally/frontend/` source tree with `COPY finally/frontend/ ./` (manifest, tsconfig, next config, `next-env.d.ts`, `app/`, and whichever `components/` files exist at build time, so no later-phase component path is named as a COPY input); runs `npm install --ignore-scripts && npm run build`; the static export is written to `/build/finally/frontend/out`.
+2. Stage 2 runtime (`python:3.12-slim`): installs `uv`; copies `finally/backend/pyproject.toml`, `finally/backend/uv.lock`, and `finally/backend/app/`; runs `uv sync --no-dev`; copies the export with `COPY --from=frontend-builder /build/finally/frontend/out /app/frontend/out`.
 3. The `/app/frontend/out` handoff matches the default `FRONTEND_OUT_DIR` resolution `parents[2] / "frontend" / "out"` used by `finally/backend/app/main.py`, so `GET /` serves the real dashboard with no placeholder.
 
-Docker COPY inputs are limited to files that exist by the time they are needed. The `finally/backend/uv.lock` lockfile is a tool output of `uv sync` in project-foundation and is copied with `finally/backend/pyproject.toml`; the image itself is exercised by `finally/test/docker-compose.test.yml` in testing-release, not by the project-foundation-support gate.
+Docker COPY inputs are limited to paths that exist when `finally/Dockerfile` is delivered in `project-foundation-support`. The frontend is copied as a directory (`finally/frontend/`), so component files delivered later by `watchlist-market-ui` and `portfolio-visualisation-trading` (for example `finally/frontend/components/Header.tsx`) are included without being named, and no component path is a COPY input before its owning phase. The `finally/backend/uv.lock` lockfile is a tool output of `uv sync` in project-foundation and is copied with `finally/backend/pyproject.toml`; the image itself is exercised by `finally/test/docker-compose.test.yml` in testing-release, not by the project-foundation-support gate.
 
 Exposed port: `EXPOSE 8010`, published on the host as `-p 8010:8010`.
 
@@ -420,9 +420,7 @@ Server entrypoint: the Dockerfile uses `ENTRYPOINT ["uvicorn", "app.main:app", "
 # Stage 1: frontend builder (node:20-slim)
 FROM node:20-slim AS frontend-builder
 WORKDIR /build/finally/frontend
-COPY finally/frontend/package.json finally/frontend/tsconfig.json finally/frontend/next.config.js finally/frontend/next-env.d.ts ./
-COPY finally/frontend/app ./app
-COPY finally/frontend/components ./components
+COPY finally/frontend/ ./
 RUN npm install --ignore-scripts && npm run build
 
 # Stage 2: runtime (python:3.12-slim)
