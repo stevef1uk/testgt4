@@ -1,133 +1,106 @@
 # Implementation plan: project-foundation-support
 
-Active phase: `project-foundation-support`. Scope is the 10 paths in `required_files`. Later-phase paths (routes, market, LLM, UI components, lockfile) get their own beads in their phases.
+Active phase: project-foundation-support. This plan covers only the 10 paths in required_files for this phase. Later phases get their own beads and sections.
 
-Execution order: unresolved work first (schema, seed, next-env, .env.example), then the bead gates that depend on them. Dependencies listed below are only edges within this phase or completed prior phases.
+Order: unresolved work first (fin-8ho is in progress, fin-oip and fin-my5 and fin-xsz are open), then closed beads whose files are already on disk.
 
 ## Bead map
 
 ### fin-oip: finally/backend/app/db/schema.sql
-- Scope: SQLite DDL creating the six tables (profile, positions, trades, snapshots, watchlist, chat_messages) used by the repository layer.
-- Architecture: Database and Project Foundation Support sections of architecture.md.
-- Interfaces: plain SQL file; no Python exports.
+- Scope: SQLite DDL for the portfolio, watchlist, and trade tables defined in SPEC database-and-portfolio.
+- Architecture: finally/backend/app/db/schema.sql (see architecture.md database section).
+- Interfaces: DDL only; no exported symbols.
 - Depends on: <none>
-- Consumed by: fin-8ho (seed.py), fin-eg2 (test_schema.py)
-- Acceptance:
-  - Executing schema.sql via `sqlite3` into an empty database creates exactly six tables with the names above.
-  - Statements are idempotent (CREATE TABLE IF NOT EXISTS).
-  - File does not import or reference the connection module delivered later.
-- Verify: `cd finally/backend && uv run pytest tests/test_schema.py -q`
+- Consumed by: finally/backend/app/db/seed.py, finally/backend/tests/test_schema.py
+- Acceptance: every table named in SPEC is created exactly once with the columns and constraints from architecture.md.
+- Acceptance: schema applies cleanly to an empty SQLite database with no errors.
+- Acceptance: re-applying the schema is idempotent (CREATE ... IF NOT EXISTS).
+- Verify: cd finally/backend && uv run pytest tests/test_schema.py -q
 
 ### fin-8ho: finally/backend/app/db/seed.py
-- Scope: lazy seed of user `default` with cash `10000.0` and the ten default watchlist tickers.
-- Architecture: Project Foundation Support section of architecture.md.
-- Interfaces: seed routine inserts default rows only; no business rules.
-- Depends on: fin-oip (finally/backend/app/db/schema.sql)
-- Consumed by: fin-eg2 (test_schema.py)
-- Acceptance:
-  - Seed inserts profile user `default` with cash 10000.0.
-  - Watchlist contains exactly AAPL, GOOGL, MSFT, AMZN, TSLA, NVDA, META, JPM, V, NFLX.
-  - Running seed twice leaves row counts unchanged (idempotent).
-  - Module does not import the connection module delivered later.
-- Verify: `cd finally/backend && uv run pytest tests/test_schema.py -q`
+- Scope: seed the default watchlist and starting cash balance defined in SPEC.
+- Architecture: finally/backend/app/db/seed.py (see architecture.md database section).
+- Interfaces: a seed entry point callable after schema creation.
+- Depends on: finally/backend/app/db/schema.sql
+- Consumed by: finally/backend/tests/test_schema.py
+- Acceptance: seeding an empty database inserts the default watchlist tickers and starting cash from SPEC.
+- Acceptance: seeding twice does not duplicate rows.
+- Verify: cd finally/backend && uv run pytest tests/test_schema.py -q
 
 ### fin-eg2: finally/backend/tests/test_schema.py
-- Scope: schema and seed tests reading schema.sql directly through the standard `sqlite3` module.
-- Architecture: Unit tests section (lazy init, tables, seed data).
-- Interfaces: test module only.
-- Depends on: fin-oip (finally/backend/app/db/schema.sql), fin-8ho (finally/backend/app/db/seed.py)
+- Scope: tests that prove schema creation and seed behaviour.
+- Architecture: finally/backend/tests/test_schema.py (see architecture.md testing section).
+- Interfaces: pytest test functions only.
+- Depends on: finally/backend/app/db/schema.sql, finally/backend/app/db/seed.py
 - Consumed by: <none>
-- Acceptance:
-  - Test asserts six tables exist after applying schema.sql.
-  - Test asserts profile cash equals 10000.0 for user `default`.
-  - Test asserts the ten tickers listed above, exactly, in the watchlist.
-  - Test asserts re-seeding does not duplicate rows.
-  - Test does not import the connection module.
-- Verify: `cd finally/backend && uv run pytest tests/test_schema.py -q`
+- Acceptance: a test proves each SPEC table exists after schema application.
+- Acceptance: a test proves seed rows match SPEC defaults and are not duplicated on re-run.
+- Verify: cd finally/backend && uv run pytest tests/test_schema.py -q
 
 ### fin-xsz: finally/frontend/next-env.d.ts
-- Scope: generated Next.js type reference file, written by `next build`. Not handwritten.
-- Architecture: Project Foundation Support section of architecture.md (tool output of the build).
-- Interfaces: none; generated reference file.
-- Depends on: finally/frontend/package.json (completed project-foundation output)
-- Consumed by: fin-916 (Dockerfile frontend builder copies the frontend directory)
-- Acceptance:
-  - File exists after `npm run build` in finally/frontend.
-  - Content is the Next.js generated header; no UI behaviour or handwritten components are added.
-  - No rendered-screen or interaction assertions belong to this bead; the phase gate is the build plus existence check.
-- Verify: `cd finally/frontend && npm install --ignore-scripts && npm run build && test -f next-env.d.ts`
+- Scope: Next.js type reference file generated for the frontend build.
+- Architecture: finally/frontend/next-env.d.ts (see architecture.md frontend section).
+- Interfaces: type reference directives only.
+- Depends on: <none>
+- Consumed by: <none>
+- Acceptance: file exists and contains the standard Next.js reference directives.
+- Verify: cd finally/frontend && npm run build && test -f next-env.d.ts
 
 ### fin-my5: finally/.env.example
-- Scope: environment template with the variables read by the app entrypoint: MASSIVE_API_KEY, LLM_MOCK, OPENROUTER_API_KEY, FRONTEND_OUT_DIR.
-- Architecture: Repository-level and script files; Docker & Deployment sections of architecture.md.
-- Interfaces: key=value template; no code exports.
+- Scope: example environment file listing every variable the app reads, with no real secrets.
+- Architecture: finally/.env.example (see architecture.md configuration section).
+- Interfaces: environment variable names only.
 - Depends on: <none>
-- Consumed by: fin-u17 (docker-compose.yml), fin-1uy (start_mac.sh)
-- Acceptance:
-  - File contains each variable above with an empty or documented default.
-  - No real secret values are committed.
-- Verify: `test -f finally/.env.example && grep -q MASSIVE_API_KEY finally/.env.example`
+- Consumed by: finally/scripts/start_mac.sh, finally/docker-compose.yml
+- Acceptance: every variable required by SPEC appears with a placeholder value.
+- Acceptance: no real API keys or secrets are present.
+- Verify: test -f finally/.env.example
 
 ### fin-916: finally/Dockerfile
-- Scope: two-stage build: node:20-slim frontend builder that copies the frontend directory and runs the static export; python:3.12-slim runtime that runs `uv sync --no-dev` and starts uvicorn app.main:app on port 8010.
-- Architecture: Docker & Deployment section of architecture.md (Dockerfile reproduced there).
-- Interfaces: none; build file.
-- Depends on: fin-xsz (finally/frontend/next-env.d.ts), finally/frontend/package.json (completed project-foundation output)
-- Consumed by: fin-u17 (docker-compose.yml)
-- Acceptance:
-  - Stage 1 copies `finally/frontend/` as a directory, not named component paths.
-  - Stage 2 copies the backend manifest and app directory, runs `uv sync --no-dev`.
-  - Frontend export is copied to `/app/frontend/out`.
-  - `EXPOSE 8010` and the ENTRYPOINT match the architecture verbatim.
-  - The Dockerfile gate in this phase is the text check below; the full image build is exercised in testing-release.
-- Verify: `test -f finally/Dockerfile && grep -q 'EXPOSE 8010' finally/Dockerfile`
+- Scope: container image for the backend and built frontend.
+- Architecture: finally/Dockerfile (see architecture.md deployment section).
+- Interfaces: container build only.
+- Depends on: finally/backend/pyproject.toml, finally/frontend/package.json
+- Consumed by: finally/docker-compose.yml
+- Acceptance: image builds from the repository root with no manual steps.
+- Acceptance: container starts the app on the port documented in SPEC.
+- Verify: docker build -f finally/Dockerfile -t fin-app finally
 
 ### fin-u17: finally/docker-compose.yml
-- Scope: single `app` service built from finally/Dockerfile, port 8010, volume `finally-data` mounted at /app/db, env from `.env`.
-- Architecture: Docker & Deployment section of architecture.md.
-- Interfaces: none.
-- Depends on: fin-916 (finally/Dockerfile), fin-my5 (finally/.env.example), fin-p2g (finally/db/.gitkeep)
-- Consumed by: fin-1uy (start_mac.sh), fin-0fd (stop_mac.sh)
-- Acceptance:
-  - Service `app` builds from `finally/Dockerfile` with repository-root context.
-  - Port mapping `8010:8010` and volume `finally-data:/app/db` are present.
-- Verify: `test -f finally/docker-compose.yml && grep -q 8010 finally/docker-compose.yml`
+- Scope: compose file that runs the app image with the env file from finally/.env.example.
+- Architecture: finally/docker-compose.yml (see architecture.md deployment section).
+- Interfaces: compose service definitions only.
+- Depends on: finally/Dockerfile, finally/.env.example
+- Consumed by: finally/scripts/start_mac.sh, finally/scripts/stop_mac.sh
+- Acceptance: compose config validates and the app service builds from finally/Dockerfile.
+- Verify: docker compose -f finally/docker-compose.yml config
 
 ### fin-1uy: finally/scripts/start_mac.sh
-- Scope: macOS launcher that copies .env.example to .env if absent and runs docker compose up.
-- Architecture: Repository-level and script files of architecture.md.
-- Interfaces: shell script.
-- Depends on: fin-u17 (finally/docker-compose.yml), fin-my5 (finally/.env.example)
+- Scope: start script that brings up the compose stack on macOS.
+- Architecture: finally/scripts/start_mac.sh (see architecture.md scripts section).
+- Interfaces: shell entry point, no arguments required.
+- Depends on: finally/docker-compose.yml, finally/.env.example
 - Consumed by: <none>
-- Acceptance:
-  - Script is executable and passes `bash -n`.
-  - Script references docker-compose.yml and port 8010.
-- Verify: `bash -n finally/scripts/start_mac.sh`
+- Acceptance: script exits non-zero when Docker is unavailable and zero when the stack starts.
+- Verify: bash -n finally/scripts/start_mac.sh
 
 ### fin-0fd: finally/scripts/stop_mac.sh
-- Scope: macOS stop script running docker compose down.
-- Architecture: Repository-level and script files of architecture.md.
-- Interfaces: shell script.
-- Depends on: fin-u17 (finally/docker-compose.yml)
+- Scope: stop script that tears down the compose stack on macOS.
+- Architecture: finally/scripts/stop_mac.sh (see architecture.md scripts section).
+- Interfaces: shell entry point, no arguments required.
+- Depends on: finally/docker-compose.yml
 - Consumed by: <none>
-- Acceptance:
-  - Script is executable and passes `bash -n`.
-- Verify: `bash -n finally/scripts/stop_mac.sh`
+- Acceptance: stopping a running stack removes its containers and exits zero.
+- Verify: bash -n finally/scripts/stop_mac.sh
 
 ### fin-p2g: finally/db/.gitkeep
-- Scope: empty volume placeholder so `finally/db/` exists in git.
-- Architecture: Project Foundation Support section of architecture.md.
+- Scope: placeholder that keeps the finally/db directory tracked in git.
+- Architecture: finally/db/.gitkeep (see architecture.md repository layout).
 - Interfaces: none.
 - Depends on: <none>
-- Consumed by: fin-u17 (docker-compose.yml)
-- Acceptance:
-  - File exists and is tracked; SQLite database files are not committed.
-- Verify: `test -f finally/db/.gitkeep`
-
-## Verification gate
-
-Phase gate (from architecture qa_verify_command): all 10 paths exist, `npm install --ignore-scripts` and `npm run build` succeed in finally/frontend, `next-env.d.ts` exists after build, and `uv run pytest tests/test_schema.py -q` passes in finally/backend.
+- Consumed by: <none>
+- Acceptance: file exists in the repository and is empty or contains only a comment.
+- Verify: test -f finally/db/.gitkeep
 
 ## Future considerations
-
-- Later phases own routes, market data, portfolio engine, LLM, UI components, and the backend lockfile used by the image build. Their beads are not created here.
+- Market data, portfolio engine, LLM, and frontend components belong to later phases and are not in this bead map.
