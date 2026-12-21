@@ -18,21 +18,29 @@ Assertions:
 - Content type of / is text/html when the export exists.
 
 ### project-foundation-support
-Requirement: SQLite schema and lazy seed (user default, cash 10000.0, ten default watchlist tickers AAPL, GOOGL, MSFT, AMZN, TSLA, NVDA, META, JPM, V, NFLX).
+Requirement: SQLite schema (schema.sql) and idempotent lazy seed (seed.py) create user default with cash 10000.0 and the ten default watchlist tickers AAPL, GOOGL, MSFT, AMZN, TSLA, NVDA, META, JPM, V, NFLX; support artifacts next-env.d.ts, Dockerfile, docker-compose.yml, .env.example, macOS start/stop scripts, and db/.gitkeep exist as specified.
 Level: unit
 Test file: finally/backend/tests/test_schema.py
-Bead ID: closed
+Bead ID: fin-8ho (seed.py, in progress; owns the test_schema.py companion that also exercises schema.sql)
 Phase: project-foundation-support
 Scenarios:
-- schema.sql applied to an empty sqlite3 database creates the six tables.
+- schema.sql applied to an empty sqlite3 database creates exactly the six spec tables.
+- schema.sql applied a second time to the same database raises no error and leaves the table set unchanged (script idempotency).
 - seed creates user default with cash 10000.0.
 - seed creates exactly the ten default watchlist tickers.
-- Re-running seed does not duplicate rows.
+- Re-running seed (second and third calls) does not duplicate rows or change cash.
+- finally/frontend/next-env.d.ts exists after the frontend build and is referenced by finally/frontend/tsconfig.json.
+- finally/Dockerfile and finally/docker-compose.yml exist; compose file references the finally/db volume path.
+- finally/.env.example exists and declares every environment variable named in SPEC.md.
+- finally/scripts/start_mac.sh and finally/scripts/stop_mac.sh exist and have the executable bit set.
+- finally/db/.gitkeep exists so the database directory is tracked.
 Assertions:
-- Table names set equals the six spec tables.
-- Cash value equals 10000.0.
-- Watchlist ticker set equals the ten defaults.
-- Row counts remain unchanged after a second seed.
+- Table names set equals the six spec tables after each schema application.
+- Second schema application produces no exception and an identical sqlite_master table list.
+- Cash value equals 10000.0 and user row count equals 1.
+- Watchlist ticker set equals the ten defaults and row count equals 10 after repeated seeds.
+- Each listed artifact path exists (Path.exists is True); start_mac.sh and stop_mac.sh pass os.access X_OK.
+- .env.example key set is a superset of the variable names listed in SPEC.md.
 
 ### core-market-infrastructure
 Requirement: MarketDataProvider interface, GBM simulator, Massive REST client, shared PriceCache, background poller, and GET /api/stream/prices SSE emitting named price events and data frames.
