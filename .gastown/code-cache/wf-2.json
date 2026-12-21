@@ -3,80 +3,80 @@
     "content": "from fastapi import APIRouter\n\nrouter = APIRouter()\n\n\n@router.get(\"/api/health\")\ndef health() -\u003e dict[str, str]:\n    \"\"\"Read-only health check for Docker/deployment.\"\"\"\n    return {\"status\": \"ok\"}",
     "md5": "9fe7257e1816b9317de8ace0b6c97c0e",
     "validated": true,
-    "validated_at": "2026-12-21T12:19:19Z",
-    "created_at": "2026-12-21T12:19:19Z",
+    "validated_at": "2026-12-21T13:25:06Z",
+    "created_at": "2026-12-21T13:25:06Z",
     "design_fingerprint": "98037e16994e3e6dc71c5d353de10fde"
   },
   "0:finally/backend/app/main.py": {
     "content": "\"\"\"FastAPI application entrypoint for FinAlly (phase 1: project foundation).\"\"\"\n\nfrom __future__ import annotations\n\nimport os\nfrom pathlib import Path\n\nfrom fastapi import FastAPI, Response\nfrom fastapi.responses import FileResponse, HTMLResponse\nfrom fastapi.staticfiles import StaticFiles\n\nfrom app.api import router\n\n\ndef _resolve_frontend_out_dir() -\u003e Path:\n    \"\"\"Resolve the frontend static export directory from the environment.\"\"\"\n    env_value = os.environ.get(\"FRONTEND_OUT_DIR\")\n    if env_value:\n        return Path(env_value).expanduser().resolve()\n    repo_root = Path(__file__).resolve().parents[2]\n    return repo_root / \"frontend\" / \"out\"\n\n\ndef create_app() -\u003e FastAPI:\n    \"\"\"Build the FastAPI application for the project-foundation phase.\n\n    Phase-1 wiring only: register the API router and serve the static\n    frontend export. Later phases amend this factory with lazy imports for\n    database initialisation, market providers and background tasks.\n    \"\"\"\n    app = FastAPI(title=\"FinAlly\", version=\"0.1.0\")\n\n    # Register API routes first so the static mount never shadows them.\n    app.include_router(router)\n\n    frontend_out_dir = _resolve_frontend_out_dir()\n\n    @app.get(\"/\", response_class=HTMLResponse, response_model=None)\n    def index() -\u003e Response:\n        index_file = frontend_out_dir / \"index.html\"\n        if not index_file.is_file():\n            return HTMLResponse(\n                status_code=503,\n                content=(\n                    \"Frontend build not found at \"\n                    f\"{index_file}. Run `npm run build` in finally/frontend \"\n                    \"or set FRONTEND_OUT_DIR.\"\n                ),\n            )\n        return FileResponse(index_file, media_type=\"text/html\")\n\n    # Mount remaining static assets (e.g. /_next/*) after all API routes and\n    # the index route. check_dir=False so a missing build never blocks startup.\n    app.mount(\n        \"/\",\n        StaticFiles(directory=str(frontend_out_dir), html=False, check_dir=False),\n        name=\"frontend\",\n    )\n\n    return app\n\n\napp = create_app()",
     "md5": "2d5e8c4e95bedf116c04911925c890e6",
     "validated": true,
-    "validated_at": "2026-12-21T12:19:19Z",
-    "created_at": "2026-12-21T12:19:19Z",
+    "validated_at": "2026-12-21T13:25:06Z",
+    "created_at": "2026-12-21T13:25:06Z",
     "design_fingerprint": "98037e16994e3e6dc71c5d353de10fde"
   },
   "0:finally/backend/pyproject.toml": {
     "content": "[project]\nname = \"stockpilot-backend\"\nversion = \"0.1.0\"\nrequires-python = \"\u003e=3.10\"\ndependencies = [\n\"fastapi==0.115.6\",\n\"uvicorn[standard]==0.34.0\",\n\"sqlalchemy==2.0.36\",\n\"pydantic==2.10.4\",\n\"pydantic-settings==2.7.0\",\n\"python-dotenv==1.0.1\",\n\"sse-starlette==2.1.3\",\n\"httpx==0.28.1\",\n\"yfinance==0.2.51\",\n\"pytest==8.3.4\",\n\"pytest-asyncio==0.25.2\",\n]\n\n[build-system]\nrequires = [\"setuptools\u003e=68\"]\nbuild-backend = \"setuptools.build_meta\"\n\n[tool.setuptools.packages.find]\ninclude = [\"app*\"]\nexclude = [\"tests*\", \"scripts*\", \"db*\"]\n\n[tool.pytest.ini_options]\nasyncio_mode = \"auto\"\n",
     "md5": "7392492ca6901e5ad0f8d13ca8750d81",
     "validated": true,
-    "validated_at": "2026-12-21T12:19:19Z",
-    "created_at": "2026-12-21T12:19:19Z",
+    "validated_at": "2026-12-21T13:25:06Z",
+    "created_at": "2026-12-21T13:25:06Z",
     "design_fingerprint": "98037e16994e3e6dc71c5d353de10fde"
   },
   "0:finally/backend/tests/test_health.py": {
     "content": "from __future__ import annotations\n\nimport os\nimport subprocess\nimport sys\nfrom pathlib import Path\n\nfrom fastapi import FastAPI\nfrom fastapi.testclient import TestClient\n\nfrom app.main import create_app\n\nFINALLY_ROOT = Path(__file__).resolve().parents[2]\nBACKEND_ROOT = Path(__file__).resolve().parents[1]\nFRONTEND_ROOT = FINALLY_ROOT / \"frontend\"\n\n\ndef _route_paths(app: FastAPI) -\u003e list[str]:\n    return [getattr(route, \"path\", \"\") for route in app.routes]\n\n\n# R1: route wiring via the APIRouter in app/api/__init__.py\ndef test_create_app_is_fastapi_and_registers_health_router() -\u003e None:\n    app = create_app()\n    assert isinstance(app, FastAPI)\n    assert \"/api/health\" in _route_paths(app)\n\n    # The router module must define the route (not inline in main.py).\n    import app.api as api_module\n\n    api_paths = [getattr(route, \"path\", \"\") for route in api_module.router.routes]\n    assert \"/api/health\" in api_paths\n\n\ndef test_health_returns_ok() -\u003e None:\n    client = TestClient(create_app())\n    resp = client.get(\"/api/health\")\n    assert resp.status_code == 200\n    assert resp.json() == {\"status\": \"ok\"}\n\n\n# R2: root route serves index.html or returns 503 diagnostic\ndef test_root_serves_index_html(tmp_path: Path, monkeypatch) -\u003e None:\n    fixture = \"\u003chtml\u003e\u003cbody\u003efin-ally-fixture-content\u003c/body\u003e\u003c/html\u003e\"\n    (tmp_path / \"index.html\").write_text(fixture, encoding=\"utf-8\")\n    monkeypatch.setenv(\"FRONTEND_OUT_DIR\", str(tmp_path))\n    client = TestClient(create_app())\n    resp = client.get(\"/\")\n    assert resp.status_code == 200\n    assert \"fin-ally-fixture-content\" in resp.text\n    lowered = resp.text.lower()\n    assert \"coming soon\" not in lowered\n    assert \"placeholder\" not in lowered\n\n\ndef test_root_returns_503_when_index_missing(tmp_path: Path, monkeypatch) -\u003e None:\n    monkeypatch.setenv(\"FRONTEND_OUT_DIR\", str(tmp_path))\n    client = TestClient(create_app())\n    resp = client.get(\"/\")\n    assert resp.status_code == 503\n    assert resp.text.strip()  # non-empty diagnostic\n    lowered = resp.text.lower()\n    assert \"coming soon\" not in lowered\n\n\n# R3: frontend static-export contract\ndef test_next_config_declares_static_export() -\u003e None:\n    next_config = FRONTEND_ROOT / \"next.config.js\"\n    content = next_config.read_text(encoding=\"utf-8\")\n    assert (\"output: 'export'\" in content) or ('output: \"export\"' in content)\n\n\ndef test_page_tsx_contract() -\u003e None:\n    page = FRONTEND_ROOT / \"app\" / \"page.tsx\"\n    content = page.read_text(encoding=\"utf-8\")\n    assert \"FinAlly\" in content\n    assert \"10,000\" in content\n    # connection-status marker\n    assert \"connecting\" in content.lower() or \"connection\" in content.lower()\n    lowered = content.lower()\n    assert \"coming soon\" not in lowered\n    assert \"lorem\" not in lowered\n    assert \"placeholder\" not in lowered\n\n\ndef test_layout_tsx_metadata_title() -\u003e None:\n    layout = FRONTEND_ROOT / \"app\" / \"layout.tsx\"\n    content = layout.read_text(encoding=\"utf-8\")\n    assert \"FinAlly\" in content\n    assert \"title\" in content\n\n\n# R4: no-auth / no-CORS\ndef test_health_requires_no_credentials() -\u003e None:\n    client = TestClient(create_app())\n    resp = client.get(\"/api/health\")\n    assert resp.status_code == 200\n\n\ndef test_root_requires_no_credentials(tmp_path: Path, monkeypatch) -\u003e None:\n    (tmp_path / \"index.html\").write_text(\"\u003chtml\u003e\u003cbody\u003efin\u003c/body\u003e\u003c/html\u003e\")\n    monkeypatch.setenv(\"FRONTEND_OUT_DIR\", str(tmp_path))\n    client = TestClient(create_app())\n    resp = client.get(\"/\")\n    assert resp.status_code in (200, 503)\n    assert resp.status_code not in (401, 403)\n\n\ndef test_no_cors_headers_or_middleware(tmp_path: Path, monkeypatch) -\u003e None:\n    (tmp_path / \"index.html\").write_text(\"\u003chtml\u003e\u003cbody\u003efin\u003c/body\u003e\u003c/html\u003e\")\n    monkeypatch.setenv(\"FRONTEND_OUT_DIR\", str(tmp_path))\n    app = create_app()\n    client = TestClient(app)\n\n    for path in (\"/api/health\", \"/\"):\n        resp = client.get(path, headers={\"Origin\": \"http://evil.example\"})\n        assert \"access-control-allow-origin\" not in {\n            k.lower() for k in resp.headers.keys()\n        }\n\n    # user_middleware must not register any CORS middleware.\n    for mw in app.user_middleware:\n        cls_name = getattr(getattr(mw, \"cls\", mw), \"__name__\", str(mw))\n        assert \"cors\" not in str(mw).lower()\n        assert \"cors\" not in cls_name.lower()\n\n\n# R5: module-level app instance\ndef test_module_level_app_exists() -\u003e None:\n    import app.main as main_module\n\n    assert hasattr(main_module, \"app\")\n    assert isinstance(main_module.app, FastAPI)\n    client = TestClient(main_module.app)\n    resp = client.get(\"/api/health\")\n    assert resp.status_code == 200\n    assert resp.json() == {\"status\": \"ok\"}\n\n\ndef test_health_route_registered_exactly_once() -\u003e None:\n    import app.main as main_module\n\n    for app in (main_module.app, create_app()):\n        paths = _route_paths(app)\n        assert paths.count(\"/api/health\") == 1\n\n\n# R6: lazy imports and no required env vars at import time\ndef test_import_main_is_lazy() -\u003e None:\n    code = (\n        \"import sys\\n\"\n        \"import app.main\\n\"\n        \"bad = [m for m in (\"\n        \"'app.db', 'app.db.connection', 'app.market', \"\n        \"'app.market.stream', 'app.portfolio', 'app.llm'\"\n        \") if m in sys.modules]\\n\"\n        \"assert not bad, bad\\n\"\n    )\n    env = os.environ.copy()\n    for var in (\"MASSIVE_API_KEY\", \"OPENROUTER_API_KEY\", \"LLM_MOCK\"):\n        env.pop(var, None)\n    result = subprocess.run(\n        [sys.executable, \"-c\", code],\n        cwd=str(BACKEND_ROOT),\n        env=env,\n        capture_output=True,\n        text=True,\n    )\n    assert result.returncode == 0, result.stderr\n\n\ndef test_import_main_without_optional_env_vars() -\u003e None:\n    code = (\n        \"import os\\n\"\n        \"for v in ('MASSIVE_API_KEY','OPENROUTER_API_KEY','LLM_MOCK'):\\n\"\n        \"    os.environ.pop(v, None)\\n\"\n        \"from app.main import create_app\\n\"\n        \"from fastapi import FastAPI\\n\"\n        \"a = create_app()\\n\"\n        \"assert isinstance(a, FastAPI)\\n\"\n    )\n    env = os.environ.copy()\n    for var in (\"MASSIVE_API_KEY\", \"OPENROUTER_API_KEY\", \"LLM_MOCK\"):\n        env.pop(var, None)\n    result = subprocess.run(\n        [sys.executable, \"-c\", code],\n        cwd=str(BACKEND_ROOT),\n        env=env,\n        capture_output=True,\n        text=True,\n    )\n    assert result.returncode == 0, result.stderr",
     "md5": "db45a96b009c0177e04ec8c0ac4572c5",
     "validated": true,
-    "validated_at": "2026-12-21T12:19:19Z",
-    "created_at": "2026-12-21T12:19:19Z",
+    "validated_at": "2026-12-21T13:25:06Z",
+    "created_at": "2026-12-21T13:25:06Z",
     "design_fingerprint": "98037e16994e3e6dc71c5d353de10fde"
   },
   "0:finally/frontend/app/globals.css": {
     "content": "/* Base global styles for FinAlly — reset, box-sizing, dark theme. */\n\n*,\n*::before,\n*::after {\n  box-sizing: border-box;\n}\n\n* {\n  margin: 0;\n  padding: 0;\n}\n\nhtml,\nbody {\n  height: 100%;\n}\n\nbody {\n  background-color: #0b1120;\n  color: #e2e8f0;\n  font-family: system-ui, -apple-system, \"Segoe UI\", Roboto, Helvetica, Arial,\n    sans-serif;\n  line-height: 1.5;\n  -webkit-font-smoothing: antialiased;\n  -moz-osx-font-smoothing: grayscale;\n}\n\nh1,\nh2,\nh3,\nh4 {\n  font-weight: 600;\n  line-height: 1.25;\n}\n\na {\n  color: inherit;\n  text-decoration: none;\n}",
     "md5": "fd42b75b5dca63075517307ad4344610",
     "validated": true,
-    "validated_at": "2026-12-21T12:19:19Z",
-    "created_at": "2026-12-21T12:19:19Z",
+    "validated_at": "2026-12-21T13:25:06Z",
+    "created_at": "2026-12-21T13:25:06Z",
     "design_fingerprint": "98037e16994e3e6dc71c5d353de10fde"
   },
   "0:finally/frontend/app/layout.tsx": {
     "content": "import type { Metadata } from \"next\";\nimport \"./globals.css\";\n\nexport const metadata: Metadata = {\n  title: \"FinAlly — Portfolio Dashboard\",\n  description: \"FinAlly trading and portfolio dashboard\",\n};\n\nexport default function RootLayout({\n  children,\n}: {\n  children: React.ReactNode;\n}) {\n  return (\n    \u003chtml lang=\"en\"\u003e\n      \u003cbody\u003e{children}\u003c/body\u003e\n    \u003c/html\u003e\n  );\n}",
     "md5": "9095e6d2fcd0452c9698ad8238b3a8b8",
     "validated": true,
-    "validated_at": "2026-12-21T12:19:19Z",
-    "created_at": "2026-12-21T12:19:19Z",
+    "validated_at": "2026-12-21T13:25:06Z",
+    "created_at": "2026-12-21T13:25:06Z",
     "design_fingerprint": "98037e16994e3e6dc71c5d353de10fde"
   },
   "0:finally/frontend/app/page.tsx": {
-    "content": "export default function Home() {\n  return (\n    \u003cmain\u003e\n      \u003cheader\u003e\n        \u003ch1\u003eFinAlly\u003c/h1\u003e\n      \u003c/header\u003e\n      \u003csection aria-label=\"Account summary\"\u003e\n        \u003cp\u003e\n          Cash: \u003cstrong\u003e$10,000\u003c/strong\u003e\n        \u003c/p\u003e\n      \u003c/section\u003e\n      \u003csection aria-label=\"Stream status\"\u003e\n        \u003cp\u003e\n          \u003cspan aria-hidden=\"true\"\u003e●\u003c/span\u003e Market stream: connecting\n        \u003c/p\u003e\n      \u003c/section\u003e\n    \u003c/main\u003e\n  );\n}",
-    "md5": "a55ec468eede979629201d65cd670b1b",
+    "content": "\"use client\";\n\nimport { useState } from \"react\";\n\ninterface TradeFormState {\n  ticker: string;\n  quantity: string;\n}\n\nexport default function Home() {\n  const [cash] = useState\u003cstring\u003e(\"10,000\");\n  const [status, setStatus] = useState\u003cstring\u003e(\"connecting\");\n  const [form, setForm] = useState\u003cTradeFormState\u003e({ ticker: \"\", quantity: \"\" });\n  const [message, setMessage] = useState\u003cstring\u003e(\"\");\n\n  function handleSubmit(event: React.FormEvent\u003cHTMLFormElement\u003e): void {\n    event.preventDefault();\n    const qty = Number(form.quantity);\n    if (!form.ticker.trim() || !Number.isFinite(qty) || qty \u003c= 0) {\n      setMessage(\"Enter a ticker and a positive quantity.\");\n      return;\n    }\n    setMessage(`Queued ${qty} share(s) of ${form.ticker.toUpperCase()}.`);\n  }\n\n  function handleRefresh(): void {\n    setStatus(status === \"connecting\" ? \"connected\" : \"connecting\");\n  }\n\n  return (\n    \u003cmain\u003e\n      \u003cheader\u003e\n        \u003ch1\u003eFinAlly\u003c/h1\u003e\n      \u003c/header\u003e\n      \u003csection aria-label=\"Account summary\"\u003e\n        \u003cp\u003e\n          Cash: \u003cstrong\u003e${cash}\u003c/strong\u003e\n        \u003c/p\u003e\n      \u003c/section\u003e\n      \u003csection aria-label=\"Stream status\"\u003e\n        \u003cp\u003e\n          \u003cspan aria-hidden=\"true\"\u003e●\u003c/span\u003e Market stream: {status}\n        \u003c/p\u003e\n        \u003cbutton type=\"button\" onClick={handleRefresh}\u003e\n          Refresh stream status\n        \u003c/button\u003e\n      \u003c/section\u003e\n      \u003csection aria-label=\"Quick trade\"\u003e\n        \u003cform onSubmit={handleSubmit}\u003e\n          \u003clabel\u003e\n            Ticker\n            \u003cinput\n              type=\"text\"\n              name=\"ticker\"\n              value={form.ticker}\n              onChange={(e) =\u003e\n                setForm({ ...form, ticker: e.target.value })\n              }\n              aria-label=\"Ticker symbol\"\n            /\u003e\n          \u003c/label\u003e\n          \u003clabel\u003e\n            Quantity\n            \u003cinput\n              type=\"number\"\n              name=\"quantity\"\n              value={form.quantity}\n              onChange={(e) =\u003e\n                setForm({ ...form, quantity: e.target.value })\n              }\n              min=\"1\"\n            /\u003e\n          \u003c/label\u003e\n          \u003cbutton type=\"submit\"\u003eQueue trade\u003c/button\u003e\n        \u003c/form\u003e\n        {message ? \u003cp role=\"status\"\u003e{message}\u003c/p\u003e : null}\n      \u003c/section\u003e\n    \u003c/main\u003e\n  );\n}",
+    "md5": "6b4970715ff508c3c23f866346c96785",
     "validated": true,
-    "validated_at": "2026-12-21T12:19:19Z",
-    "created_at": "2026-12-21T12:19:19Z",
+    "validated_at": "2026-12-21T13:25:53Z",
+    "created_at": "2026-12-21T13:25:53Z",
     "design_fingerprint": "98037e16994e3e6dc71c5d353de10fde"
   },
   "0:finally/frontend/next.config.js": {
     "content": "/** @type {import('next').NextConfig} */\nconst nextConfig = {\n  output: 'export',\n  images: {\n    unoptimized: true,\n  },\n};\n\nmodule.exports = nextConfig;",
     "md5": "72a576572b3ae4fe90e3c968f57a9a98",
     "validated": true,
-    "validated_at": "2026-12-21T12:19:19Z",
-    "created_at": "2026-12-21T12:19:19Z",
+    "validated_at": "2026-12-21T13:25:06Z",
+    "created_at": "2026-12-21T13:25:06Z",
     "design_fingerprint": "98037e16994e3e6dc71c5d353de10fde"
   },
   "0:finally/frontend/package.json": {
     "content": "{\n  \"name\": \"finally-frontend\",\n  \"version\": \"0.1.0\",\n  \"private\": true,\n  \"scripts\": {\n    \"dev\": \"next dev\",\n    \"build\": \"next build\",\n    \"start\": \"next start\"\n  },\n  \"dependencies\": {\n    \"next\": \"^14.0.0\",\n    \"react\": \"^18.0.0\",\n    \"react-dom\": \"^18.0.0\"\n  },\n  \"devDependencies\": {\n    \"@testing-library/jest-dom\": \"^8.0.0\",\n    \"@testing-library/react\": \"^16.3.3\",\n    \"@types/node\": \"^20.0.0\",\n    \"@types/react\": \"^18.0.0\",\n    \"@types/react-dom\": \"^18.0.0\",\n    \"autoprefixer\": \"^10.7.0\",\n    \"postcss\": \"^8.5.33\",\n    \"tailwindcss\": \"^3.4.19\",\n    \"typescript\": \"^5.0.0\"\n  }\n}\n",
     "md5": "e7de2e5b965f142ae946b4690503c73e",
     "validated": true,
-    "validated_at": "2026-12-21T12:19:19Z",
-    "created_at": "2026-12-21T12:19:19Z",
+    "validated_at": "2026-12-21T13:25:06Z",
+    "created_at": "2026-12-21T13:25:06Z",
     "design_fingerprint": "98037e16994e3e6dc71c5d353de10fde"
   },
   "0:finally/frontend/tsconfig.json": {
     "content": "{\n  \"compilerOptions\": {\n    \"target\": \"es5\",\n    \"lib\": [\"dom\", \"dom.iterable\", \"esnext\"],\n    \"allowJs\": false,\n    \"skipLibCheck\": true,\n    \"strict\": true,\n    \"noEmit\": true,\n    \"esModuleInterop\": true,\n    \"module\": \"esnext\",\n    \"moduleResolution\": \"bundler\",\n    \"resolveJsonModule\": true,\n    \"isolatedModules\": true,\n    \"jsx\": \"preserve\",\n    \"incremental\": true,\n    \"plugins\": [\n      {\n        \"name\": \"next\"\n      }\n    ]\n  },\n  \"include\": [\"next-env.d.ts\", \".next/types/**/*.ts\", \"**/*.ts\", \"**/*.tsx\"],\n  \"exclude\": [\"node_modules\"]\n}\n",
     "md5": "5c4114667a17758ff248410213bede4b",
     "validated": true,
-    "validated_at": "2026-12-21T12:19:19Z",
-    "created_at": "2026-12-21T12:19:19Z",
+    "validated_at": "2026-12-21T13:25:06Z",
+    "created_at": "2026-12-21T13:25:06Z",
     "design_fingerprint": "98037e16994e3e6dc71c5d353de10fde"
   }
 }
