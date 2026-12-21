@@ -41,13 +41,6 @@
     },
     {
       "stack": "python",
-      "rule": "QA lesson: {\"summary\":\"Stage 1 — Spec compliance failed: the Massive provider cannot poll successfully in the locked environment",
-      "source": "qa_rework",
-      "hits": 1,
-      "updated_at": "2026-12-21T15:50:10Z"
-    },
-    {
-      "stack": "python",
       "rule": "Test review lesson: LLM emitted repeated non-terminal outcome JSON — forcing implementation fail back to planning after consecutive no-...",
       "source": "qa_rework",
       "hits": 1,
@@ -60,6 +53,13 @@
       "bead_path": "finally/backend/app/api/routes_portfolio.py",
       "hits": 1,
       "updated_at": "2026-12-21T16:00:02Z"
+    },
+    {
+      "stack": "python",
+      "rule": "Test review lesson: task execution error: no structured outcome after 20 turns",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-12-21T16:06:50Z"
     }
   ]
 }
