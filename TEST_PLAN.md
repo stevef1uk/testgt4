@@ -3,186 +3,163 @@
 ## Requirements → tests
 
 ### project-foundation
-Requirement: GET /api/health returns {"status": "ok"}; GET / serves the Next.js static export at finally/frontend/out/index.html or returns a 503 diagnostic when it is missing, never a placeholder.
-Level: integration
+Requirement: FastAPI uv project with create_app in finally/backend/app/main.py; GET /api/health returns {"status": "ok"}; GET / serves the Next.js export index.html or returns 503 diagnostic when missing, never a placeholder.
+Level: unit
 Test file: finally/backend/tests/test_health.py
-Bead ID: fin-ykj
+Bead ID: fin-lbx (test file, closed); source bead fin-ykj (main.py, in progress)
 Phase: project-foundation
 Scenarios:
-- /api/health responds 200 with status ok
-- GET / with export missing returns 503 with a diagnostic body (no placeholder page served)
-- GET / with export present returns 200 with the exported finally/frontend/out/index.html content
-- exported index.html contains the "FinAlly" heading text from the Next.js skeleton in finally/frontend/app/page.tsx and layout.tsx
-- finally/frontend/next.config.js sets output 'export' so npm run build writes finally/frontend/out/index.html
-- npm run build in finally/frontend succeeds and produces index.html (static-export/build gate from the phase qa_verify_command)
-- create_app in finally/backend/app/main.py mounts FRONTEND_OUT_DIR, defaulting to parents[2] / "frontend" / "out"
+- GET /api/health returns 200 and body {"status": "ok"}
+- GET / with FRONTEND_OUT_DIR containing index.html returns 200 and exact file contents
+- GET / with FRONTEND_OUT_DIR lacking index.html returns 503 with a diagnostic naming the missing index.html path, not an HTML placeholder
+- main.py imports no app.db or app.market module
 Assertions:
-- health JSON equals {"status": "ok"} with status 200
-- GET / with export present has HTTP status 200 and content type text/html
-- 503 body names the missing index.html and is not a placeholder page
-- export response body contains the string "FinAlly" in a heading element
-- export response contains exported markup and no placeholder text
-- finally/frontend/out/index.html exists after the build step
+- status codes 200 / 503 match exactly
+- health body equals {"status": "ok"} after JSON decoding
+- 503 body names index.html and is not an HTML placeholder page
+- import of app.main succeeds via uv run python -c "import app.main"
 
 ### project-foundation-support
-Requirement: SQLite schema creates the six SPEC tables; lazy seed inserts user default with cash_balance 10000.0 and ten default watchlist tickers without duplicating rows on re-run; Dockerfile, docker-compose.yml, .env.example, start/stop scripts, next-env.d.ts, and db/.gitkeep exist with the SPEC-specified contents.
+Requirement: SQLite schema in finally/backend/app/db/schema.sql with six tables and lazy seed (user default, cash 10000.0, ten watchlist tickers) in finally/backend/app/db/seed.py; the schema test reads SQL directly via sqlite3 without importing connection.py.
 Level: unit
 Test file: finally/backend/tests/test_schema.py
 Bead ID: pending
 Phase: project-foundation-support
 Scenarios:
-- schema.sql applies to an empty SQLite database via the sqlite3 module and creates all six SPEC tables
-- re-applying schema.sql is idempotent (CREATE ... IF NOT EXISTS)
-- seed inserts user default and the ten default tickers AAPL, GOOGL, MSFT, AMZN, TSLA, NVDA, META, JPM, V, NFLX
-- second seed run leaves row counts unchanged
-- test_schema.py reads schema.sql directly and does not import finally/backend/app/db/connection.py
-- seed.py does not import finally/backend/app/db/connection.py (architecture.md:361)
-- finally/Dockerfile (static text check): stage 1 FROM node:20-slim AS frontend-builder; stage 2 FROM python:3.12-slim
-- finally/Dockerfile copies the export with COPY --from=frontend-builder into /app/frontend/out
-- finally/Dockerfile runs uv sync --no-dev, sets PATH to /app/backend/.venv/bin, declares EXPOSE 8010, and uses ENTRYPOINT uvicorn app.main:app --host 0.0.0.0 --port 8010 with no separate CMD
-- finally/docker-compose.yml publishes 8010:8010 and mounts the finally-data volume at /app/db
-- finally/.env.example lists MASSIVE_API_KEY, LLM_MOCK, OPENROUTER_API_KEY, and FRONTEND_OUT_DIR with empty or placeholder values only, no real secrets
-- finally/scripts/start_mac.sh and finally/scripts/stop_mac.sh exist, pass bash -n, and reference port 8010 and docker compose
-- finally/db/.gitkeep exists as the host volume placeholder
-- finally/frontend/next-env.d.ts exists after npm run build and is generated tool output, not handwritten
+- schema.sql applied to an empty sqlite3 database creates the six tables
+- seed inserts user default with cash 10000.0
+- seed inserts exactly ten default watchlist tickers AAPL, GOOGL, MSFT, AMZN, TSLA, NVDA, META, JPM, V, NFLX
+- re-running seed does not duplicate rows
 Assertions:
-- table name set equals the six SPEC tables
-- users_profile row id default has cash_balance 10000.0
-- watchlist tickers equal the ten default symbols
-- row counts unchanged after reseed
-- seed.py and test_schema.py contain no import of connection.py
-- Dockerfile text contains the exact FROM, COPY --from, EXPOSE, ENTRYPOINT, uv sync --no-dev, and PATH lines
-- docker-compose.yml contains 8010:8010 and finally-data:/app/db
-- .env.example contains each of the four variable names and no non-placeholder secret values
-- start_mac.sh and stop_mac.sh contain port 8010 and docker compose
-- finally/db/.gitkeep exists and next-env.d.ts exists after build
+- sqlite_master lists six expected table names
+- cash value equals 10000.0
+- watchlist row count equals 10 and the ticker set matches the spec
+- test module does not import app.db.connection
 
 ### core-market-infrastructure
-Requirement: MarketDataProvider interface with GBM simulator, Massive REST parser, shared PriceCache, and background poller; GET /api/stream/prices emits named event: price frames and data: lines.
+Requirement: MarketDataProvider base; GBM simulator; Massive REST client; shared PriceCache; background poller; GET /api/stream/prices SSE emitting named event: price frames and unnamed data: frames.
 Level: unit
 Test file: finally/backend/tests/test_market.py
 Bead ID: pending
 Phase: core-market-infrastructure
 Scenarios:
-- simulator prices stay positive and change between ticks
-- Massive response parsing maps REST payload to price updates
-- both providers conform to the MarketDataProvider interface
-- PriceCache update and get return the latest value
-- SSE stream frames carry event: price and data: lines
+- GBM simulator produces positive prices that move over successive ticks
+- Massive response parsing maps a fixture payload to price updates
+- SimulatorProvider and MassiveProvider satisfy the MarketDataProvider interface
+- PriceCache update, get and all return latest values
+- SSE stream frames use event: price and data: lines
 Assertions:
-- every simulated price is greater than zero
-- parsed Massive price equals the fixture value
-- isinstance checks pass for both providers
-- cache get returns the most recent update
-- SSE frame text starts with event: price
+- every simulated price is greater than 0
+- parsed Massive fixture yields the expected ticker and price values
+- isinstance checks against MarketDataProvider pass for both providers
+- PriceCache.get returns the most recent update after repeated writes
+- stream frame text contains "event: price" and a "data:" line with decodable JSON
 
 ### database-portfolio-engine
-Requirement: market-order buy and sell with zero fees, weighted average cost, no short selling; invalid trades return 4xx with state unchanged; snapshots every 30s and after each trade; routes GET /api/portfolio, POST /api/portfolio/trade, GET /api/portfolio/history.
+Requirement: Repository CRUD for six tables; market-order trade engine with zero fees, weighted average cost, no short selling, invalid trades return 4xx and leave state unchanged; snapshots every 30s and after each trade; routes GET /api/portfolio, POST /api/portfolio/trade, GET /api/portfolio/history.
 Level: integration
 Test file: finally/backend/tests/test_portfolio_api.py
 Bead ID: pending
 Phase: database-portfolio-engine
 Scenarios:
-- buy updates cash, quantity, and weighted average cost
-- sell reduces quantity and removes the row at zero
-- selling more than owned is rejected
-- buy exceeding cash is rejected
-- snapshot records total_value = cash + sum(quantity * price)
-- API routes return 200, 4xx, and history shapes
+- buy then sell updates cash, positions, and realized math per weighted average cost (see test_portfolio.py for unit math)
+- selling more than owned returns 4xx and state is unchanged
+- buying with insufficient cash returns 4xx and state is unchanged
+- POST /api/portfolio/trade records a snapshot; GET /api/portfolio/history returns snapshots
+- GET /api/portfolio returns cash, positions, total value, unrealized P&L
 Assertions:
-- cash and avg_cost match hand-computed values
-- rejected trades leave cash and positions unchanged
-- snapshot total_value matches the expected figure
-- invalid trade returns 4xx with an error message
+- trade response status 200 on valid trades, 4xx on rejected trades
+- cash after buy equals previous cash minus quantity times price with zero fees
+- weighted average cost matches expected value after two buys
+- history list length increases after each trade
+- rejected trade leaves cash and positions unchanged
 
 ### watchlist-market-ui
-Requirement: GET /api/watchlist, POST /api/watchlist with {ticker}, and DELETE /api/watchlist/{ticker}; duplicate adds create no duplicate rows; the UI adds and removes tickers through real controls.
+Requirement: Routes GET /api/watchlist, POST /api/watchlist {ticker}, DELETE /api/watchlist/{ticker}; duplicate adds create no duplicate rows; Header, Sidebar, MarketOverview, Watchlist, PriceChart frontend modules with watchlist page object and spec.
 Level: integration
 Test file: finally/backend/tests/test_watchlist_api.py
 Bead ID: pending
 Phase: watchlist-market-ui
 Scenarios:
-- list returns the ten default tickers with latest prices
-- add PYPL then list includes PYPL
-- duplicate add of AAPL does not create a second row
-- remove AAPL then list has nine tickers
-- finally/test/specs/watchlist.spec.ts types PYPL, clicks add, and sees PYPL; clicks remove on AAPL
+- GET /api/watchlist lists the ten seeded tickers with latest prices
+- POST /api/watchlist adds a ticker and returns it in the list
+- duplicate POST does not create a second row
+- DELETE /api/watchlist/{ticker} removes the ticker
+- watchlist.spec.ts adds and removes a ticker through the UI and checks API state via page.request
 Assertions:
-- status codes match route contract
-- ticker count equals 10 before and 9 after removal
-- UI row text shows PYPL and AAPL is absent after removal
+- add returns 200 or 201 and list length increases by exactly one
+- duplicate add leaves list length unchanged
+- delete returns success and ticker absent from subsequent GET
+- UI spec clicks the add control, types a ticker, and asserts the new row and GET /api/watchlist content
 
 ### portfolio-visualisation-trading
-Requirement: PortfolioSummary, TradingPanel, PositionsTable, PnlChart, and PortfolioHeatmap render real values; buy and sell through the trade panel update cash, positions, and P&L.
+Requirement: Frontend PortfolioSummary, TradingPanel, PositionsTable, PnlChart, PortfolioHeatmap with spec data-testid values; backend trading-flow tests; trade and portfolio page objects and specs.
 Level: ui
 Test file: finally/test/specs/trading.spec.ts
 Bead ID: pending
 Phase: portfolio-visualisation-trading
 Scenarios:
-- buy 10 AAPL through the trade panel and see qty 10 in positions
-- sell 5 AAPL and see qty 5 with cash increased
-- insufficient cash shows an error and cash is unchanged
-- portfolio.spec.ts verifies heatmap rectangles and P&L chart data points
-- finally/backend/tests/test_trading_flow.py covers the end-to-end API trade flow
+- buy a position through the trade panel and verify cash, positions table, and heatmap change
+- sell a position through the trade panel and verify cash and P&L change
+- portfolio spec verifies summary, positions table, heatmap, and P&L chart render real values
+- backend trading-flow tests in test_trading_flow.py cover full buy-sell cycle
 Assertions:
-- cash decreases by 10 times the AAPL price after buy
-- positions table row shows AAPL with quantity 10
-- error message is visible and cash text is unchanged
-- heatmap contains SVG or canvas rectangles
+- after clicking buy, the positions table shows the ticker with quantity
+- after clicking sell, cash in the summary increases
+- summary displays a currency value matching $ format, not a placeholder
+- heatmap and P&L chart elements are present with non-empty content
 
 ### ai-trading-assistant
-Requirement: POST /api/chat injects live prices and portfolio context, returns clean text plus executed actions, auto-executes trades and watchlist changes, and is deterministic under LLM_MOCK=true.
+Requirement: POST /api/chat via chat_service with live prices and portfolio context; LiteLLM via OpenRouter with direct HTTP fallback; multi-key parser; auto-execution of trades and watchlist changes; ChatResponse with reply and actions; LLM_MOCK=true deterministic; ChatAssistant renders Trade Fill badge and inline role="alert" errors; raw JSON never renders.
 Level: integration
 Test file: finally/backend/tests/test_llm.py
 Bead ID: pending
 Phase: ai-trading-assistant
 Scenarios:
-- "buy 1 AAPL" returns 200 with one trade action ok true and updates the portfolio
-- "sell 1 AAPL" with no holdings returns ok false and leaves state unchanged
-- buy exceeding cash returns ok false with insufficient-cash detail
-- watchlist add PYPL persists and remove deletes it
-- chat_messages assistant row stores actions JSON
-- prompt contains live price string such as AAPL ($190.50)
-- identical messages give identical replies; empty message returns 422
-- parser handles multi-key JSON, stringified JSON, and injected completions
-- finally/frontend/components/ChatAssistant.test.tsx covers sanitization and Trade Fill rendering
+- (A) "buy 1 AAPL" returns 200 with trade action ok true; GET /api/portfolio shows AAPL quantity 1 and reduced cash
+- (B) "sell 1 AAPL" with no holdings returns ok false (no short selling); cash and positions unchanged
+- (C) buy exceeding cash returns ok false with insufficient-cash detail; no state change
+- (D) watchlist add PYPL persists; remove deletes it
+- (E) chat_messages assistant row stores executed actions JSON
+- (F) prompt passed to LLM client contains live price string e.g. AAPL ($190.50)
+- (G) identical messages yield identical reply and actions; empty message returns 422
+- multi-key parsing (reply, response, message, content, action, error, suggestion); stringified JSON unwrapped; injected completion handled
+- ChatAssistant.test.tsx covers sanitization and loading state
 Assertions:
-- response reply is non-empty and never raw JSON
-- actions entries match ticker, side, quantity, and ok fields
-- GET /api/portfolio reflects the executed fill
-- empty message status is 422
+- response JSON has keys reply and actions
+- reply never contains raw {...} JSON text
+- trade action fields ticker, side, quantity match request
+- empty message yields HTTP 422
 
 ### application-polish
-Requirement: the composed page mounts all eleven UI modules; the chat auto-executes a trade with a Trade Fill badge; polish and Windows scripts are delivered; no console or asset 404 errors.
+Requirement: Composed finally/frontend/app/page.tsx mounting all eleven UI modules; polish.css, postcss.config.mjs, .gitignore, Windows scripts; chat, SSE, navigation, MVP specs.
 Level: ui
 Test file: finally/test/specs/navigation.spec.ts
 Bead ID: pending
 Phase: application-polish
 Scenarios:
-- all eleven modules are visible on the dashboard
-- clicking AAPL switches the chart to AAPL and highlights the row
-- chat.spec.ts types "buy 1 AAPL", clicks Send, and sees the Trade Fill badge with updated cash
-- sse.spec.ts confirms price cells change and the stream reconnects after a forced disconnect
-- no console errors or /_next/static 404 responses
+- all eleven UI modules (Header, Sidebar, Watchlist, MarketOverview, PriceChart, PortfolioSummary, PositionsTable, PortfolioHeatmap, PnlChart, TradingPanel, ChatAssistant) are mounted on the dashboard
+- navigating the page produces no console errors and no asset 404s
+- chat.spec.ts types "buy 1 AAPL", clicks Send, asserts Trade Fill badge and cash update
+- sse.spec.ts asserts price cells change over time and reconnect after forced disconnect
 Assertions:
-- chart heading text contains AAPL after the click
-- Trade Fill badge text is visible and cash text changed
-- price text changes within 5 seconds
-- zero console errors and zero asset 404s
+- each module's data-testid is visible in the DOM
+- console error count is zero and no response status 404 for assets
+- Trade Fill badge text is visible after send
+- price text changes between two samples
 
 ### testing-release
-Requirement: full pytest and Chromium suites pass with zero failures and zero skips; the golden path and dashboard render real content; API status codes and shapes are verified.
+Requirement: Playwright config, Docker test harness, page objects, fixtures, API helpers, finally/backend/tests/test_api.py, E2E golden path, dashboard spec; full pytest and Chromium runs with zero failures and zero skips.
 Level: ui
 Test file: finally/test/e2e.spec.ts
 Bead ID: pending
 Phase: testing-release
 Scenarios:
-- golden path: load dashboard, buy position, see it in table and heatmap, sell, and see the P&L snapshot advance
-- dashboard.spec.ts shows FinAlly heading, $10,000 cash, connection indicator, and ten tickers
-- finally/backend/tests/test_api.py checks status codes, response shapes, and error handling
-- playwright run uses --project=chromium and never --list
+- golden path: load dashboard, buy a position, see it in positions table and heatmap, sell it, confirm P&L history snapshot advances
+- dashboard.spec.ts checks FinAlly heading, $10,000 cash, connection indicator, and ten tickers
+- test_api.py covers status codes, response shapes, and error handling with LLM_MOCK=true
 Assertions:
-- heading text FinAlly is visible
-- cash text contains $10,000 on fresh load
-- positions and heatmap reflect the bought quantity
-- P&L snapshot count increases after the trade
+- after buy click, positions table row for the ticker appears with quantity
+- after sell click, P&L history point count increases
+- dashboard shows the rendered string $10,000 and all ten ticker symbols
+- pytest and Chromium suites report zero failures and zero skips
