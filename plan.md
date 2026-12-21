@@ -12,18 +12,21 @@ and market data, and must not be pre-built here.
 
 ## Bead map
 
-Queue order = remaining work first. `fin-ahu` is already in progress, then the backend
-skeleton (pyproject -> api package -> health test -> main entrypoint), then the frontend
-scaffold (package.json -> tsconfig -> next.config -> layout -> globals -> page). The shared
-phase gate (`qa_verify_command`) covers all ten beads, so a bead can only close once every
-earlier bead in this order is green.
+Queue order is topological over the `Depends on:` edges (every prerequisite precedes its
+consumer) and puts remaining work first. `fin-ahu` is already in progress; then the backend
+core (`fin-ahu` pyproject -> `fin-f6e` api package), then the frontend scaffold
+(`fin-2dq` package.json -> `fin-0k0` tsconfig -> `fin-vk6` next.config -> `fin-air` globals ->
+`fin-brs` layout -> `fin-ev2` page), then `fin-ykj` main entrypoint (which consumes the frontend
+export), then `fin-lbx` health test suite (which consumes the app). The shared phase gate
+(`qa_verify_command`) covers all ten beads, so a bead can only close once every earlier bead in
+this order is green.
 
 ### fin-ahu: finally/backend/pyproject.toml
 - Scope: `uv` project manifest for the FastAPI backend (project name, `requires-python >= 3.11`, dependencies `fastapi`, `uvicorn[standard]`, `pytest`, `httpx` for tests, and any thin deps needed to import `app.main`). No application logic.
 - Architecture: "Planned file layout" backend list; "Module / bead ownership" (`finally/backend/app/main.py` provides `def create_app(...) -> FastAPI`); launch command `uvicorn app.main:app --host 0.0.0.0 --port 8010`.
 - Interfaces: provides the environment for `import app.main` (package `app` discoverable from `finally/backend`); no exported Python symbols.
 - Depends on: <none>
-- Consumed by: finally/backend/app/main.py (fin-ykj), finally/backend/app/api/__init__.py (fin-f6e), finally/backend/tests/test_health.py (fin-lbx)
+- Consumed by: finally/backend/app/api/__init__.py (fin-f6e), finally/backend/app/main.py (fin-ykj), finally/backend/tests/test_health.py (fin-lbx)
 - Acceptance:
   - `finally/backend/pyproject.toml` exists and declares a PEP 621 project with a Python version that supports FastAPI (`requires-python` >= 3.11) and the FastAPI/Uvicorn dependencies (fastapi, uvicorn) plus pytest for the test suite.
   - `cd finally/backend && uv sync` succeeds from a clean checkout and creates `.venv`.
@@ -41,33 +44,6 @@ earlier bead in this order is green.
   - The route is reachable on the FastAPI app built by `create_app` (registered through the helper in this module, not inline in `main.py`).
   - Module contains no portfolio, watchlist, chat, market or DB logic.
 - Verify: `test -f finally/backend/app/api/__init__.py && (cd finally/backend && uv run python -c "import app.api")`
-
-### fin-lbx: finally/backend/tests/test_health.py
-- Scope: pytest suite proving the phase-1 health contract and the module import contract.
-- Architecture: "Unit tests" — `finally/backend/tests/test_health.py`: lazy init, tables, seed data, `/api/health`; "Requirements / project-foundation"; "Integration and testing" (backend tests run via `uv run pytest`).
-- Interfaces: uses `app.main.create_app` (fin-ykj) and the FastAPI `TestClient`; no exported symbols.
-- Depends on: finally/backend/app/main.py (fin-ykj), finally/backend/app/api/__init__.py (fin-f6e)
-- Consumed by: <none>
-- Acceptance:
-  - Test `GET /api/health` through the app from `create_app(...)` using `fastapi.testclient.TestClient`: status code `200` and JSON body exactly `{"status": "ok"}`.
-  - Test that `create_app(...)` returns a `fastapi.FastAPI` instance and that the `/api/health` route is registered on it.
-  - Test the root-route contract when the static export is absent: `GET /` returns status `503` with a diagnostic body (not `200` and not an HTML placeholder page).
-  - No trivial always-pass tests: every test asserts the response status/body or app state; no `assert True`, no import-only tests.
-- Verify: `(cd finally/backend && uv run pytest tests/test_health.py -q)`
-
-### fin-ykj: finally/backend/app/main.py
-- Scope: FastAPI application factory for phase 1. `create_app(...) -> FastAPI` registers the routers from `finally/backend/app/api/__init__.py` and mounts the frontend static export. Reads `FRONTEND_OUT_DIR` from the environment, defaulting to `finally/frontend/out` relative to the repo root (`Path(__file__).resolve().parents[2] / "frontend" / "out"`). `GET /` serves `index.html` from that directory with `200`, or returns status `503` with a diagnostic body when `index.html` is missing — never a placeholder dashboard. Exports a module-level `app = create_app()` so `uvicorn app.main:app --host 0.0.0.0 --port 8010` works. DB init, market providers and background tasks belong to later phases: keep those imports inside the factory (lazy) so `import app.main` succeeds using only phase-1 modules.
-- Architecture: "HTTP + entrypoint integration" (entrypoint wiring `def create_app(...) -> FastAPI`: config from env `MASSIVE_API_KEY`, `LLM_MOCK`, `OPENROUTER_API_KEY`, `FRONTEND_OUT_DIR`; mount static export from `FRONTEND_OUT_DIR` or `parents[2] / "frontend" / "out"`; `GET /` returns 503 diagnostic if `index.html` is missing); server launch command `uvicorn app.main:app --host 0.0.0.0 --port 8010`; "Requirements / project-foundation".
-- Interfaces: `def create_app(...) -> FastAPI`; module-level `app = create_app()`; root route `GET /` (200 static `index.html` or 503 diagnostic); health served through `app.api.include_routers`.
-- Depends on: finally/backend/pyproject.toml (fin-ahu), finally/backend/app/api/__init__.py (fin-f6e), finally/frontend/app/page.tsx & finally/frontend/next.config.js & finally/frontend/package.json (fin-ev2, fin-vk6, fin-2dq — for the static export consumed by the root route)
-- Consumed by: finally/backend/tests/test_health.py (fin-lbx)
-- Acceptance:
-  - `create_app()` returns a `FastAPI` instance; module-level `app` exists so `uvicorn app.main:app --host 0.0.0.0 --port 8010` is a valid launch command.
-  - `GET /api/health` returns `{"status": "ok"}` on the created app.
-  - `GET /` serves the built static export `index.html` when `FRONTEND_OUT_DIR` (or the default `finally/frontend/out`) contains it, and returns HTTP `503` with a diagnostic body when it does not; a placeholder HTML page is never returned.
-  - No CORS middleware (same-origin) and no auth.
-  - `cd finally/backend && uv run python -c "import app.main"` succeeds with only phase-1 modules present.
-- Verify: `(cd finally/backend && uv run python -c "import app.main")`
 
 ### fin-2dq: finally/frontend/package.json
 - Scope: Next.js/React/TypeScript manifest for the frontend with the `next` / `react` / `react-dom` dependencies and `dev` / `build` / `start` scripts; the `build` script must produce a static export.
@@ -103,6 +79,17 @@ earlier bead in this order is green.
   - `cd finally/frontend && npm run build` writes `finally/frontend/out/index.html`.
 - Verify: `test -f finally/frontend/next.config.js && (cd finally/frontend && npm run build) && test -f finally/frontend/out/index.html`
 
+### fin-air: finally/frontend/app/globals.css
+- Scope: Base global stylesheet loaded by `layout.tsx` (reset/box-sizing, dark-themed base colors, typography). Later phases add component-level polish (`polish.css`); nothing from later phases here.
+- Architecture: "Planned file layout" frontend list; "Docker & Deployment" Stage 1 copies `finally/frontend/app` into the builder image.
+- Interfaces: CSS file imported by `finally/frontend/app/layout.tsx`; no JS exports.
+- Depends on: <none>
+- Consumed by: finally/frontend/app/layout.tsx (fin-brs), finally/frontend/app/page.tsx (fin-ev2)
+- Acceptance:
+  - `finally/frontend/app/globals.css` exists and contains non-empty base rules (reset/box-sizing plus base body styling); no placeholder comment-only file.
+  - The stylesheet is imported by `layout.tsx` and included in the static export build (`npm run build` succeeds).
+- Verify: `test -f finally/frontend/app/globals.css && (cd finally/frontend && npm run build)`
+
 ### fin-brs: finally/frontend/app/layout.tsx
 - Scope: App-router root layout for phase 1: html/body shell, metadata title containing `FinAlly`, imports `globals.css`, renders `{children}`. Phase 1 has no core components yet — the layout must not import component modules that later phases create.
 - Architecture: "Planned file layout" frontend list; "Requirements / project-foundation" (`GET /` serves the exported dashboard); "Module / bead ownership" (component files are later phases).
@@ -115,28 +102,44 @@ earlier bead in this order is green.
   - `npm run build` compiles the layout with the app router and emits `finally/frontend/out/index.html`.
 - Verify: `test -f finally/frontend/app/layout.tsx && (cd finally/frontend && npm run build)`
 
-### fin-air: finally/frontend/app/globals.css
-- Scope: Base global stylesheet loaded by `layout.tsx` (reset/box-sizing, dark-themed base colors, typography). Later phases add component-level polish (`polish.css`); nothing from later phases here.
-- Architecture: "Planned file layout" frontend list; "Docker & Deployment" Stage 1 copies `finally/frontend/app` into the builder image.
-- Interfaces: CSS file imported by `finally/frontend/app/layout.tsx`; no JS exports.
-- Depends on: <none>
-- Consumed by: finally/frontend/app/layout.tsx (fin-brs), finally/frontend/app/page.tsx (fin-ev2)
-- Acceptance:
-  - `finally/frontend/app/globals.css` exists and contains non-empty base rules (reset/box-sizing plus base body styling); no placeholder comment-only file.
-  - The stylesheet is imported by `layout.tsx` and included in the static export build (`npm run build` succeeds).
-- Verify: `test -f finally/frontend/app/globals.css && (cd finally/frontend && npm run build)`
-
 ### fin-ev2: finally/frontend/app/page.tsx
 - Scope: Phase-1 dashboard entry page. Default-exports a page component that renders a real, minimal static-exportable dashboard shell: the `FinAlly` heading, the seeded `$10,000` cash figure and the stream connection indicator. It must not import later-phase component modules (Header/Watchlist/etc.) — those are added in `application-polish`. The static export `finally/frontend/out/index.html` produced by this page is what `GET /` serves.
 - Architecture: "Overview" (`GET /` must serve the real exported dashboard and never a placeholder page); "Requirements / project-foundation"; "Planned file layout" (`finally/frontend/app/page.tsx`, extended later by `application-polish` to mount the eight core components).
 - Interfaces: default-exported `Home` page component; renders server-side-safe JSX so `output: 'export'` produces `finally/frontend/out/index.html` containing the `FinAlly` heading and `$10,000`.
-- Depends on: finally/frontend/app/layout.tsx (fin-brs), finally/frontend/app/globals.css (fin-air), finally/frontend/next.config.js (fin-vk6)
+- Depends on: finally/frontend/app/layout.tsx (fin-brs), finally/frontend/app/globals.css (fin-air), finally/frontend/next.config.js (fin-vk6), finally/frontend/package.json (fin-2dq)
 - Consumed by: finally/backend/app/main.py (fin-ykj — serves `finally/frontend/out/index.html` at `GET /`)
 - Acceptance:
   - `finally/frontend/app/page.tsx` default-exports a React page component that renders a `FinAlly` heading, `$10,000` cash, and a stream/connection status indicator — no "placeholder"/"coming soon" text.
   - `cd finally/frontend && npm run build` produces `finally/frontend/out/index.html` whose content includes `FinAlly` (real exported dashboard, not a stub).
   - No imports from `finally/frontend/components/*` (those files do not exist in this phase).
 - Verify: `test -f finally/frontend/app/page.tsx && (cd finally/frontend && npm run build) && test -f finally/frontend/out/index.html`
+
+### fin-ykj: finally/backend/app/main.py
+- Scope: FastAPI application factory for phase 1. `create_app(...) -> FastAPI` registers the routers from `finally/backend/app/api/__init__.py` and mounts the frontend static export. Reads `FRONTEND_OUT_DIR` from the environment, defaulting to `finally/frontend/out` relative to the repo root (`Path(__file__).resolve().parents[2] / "frontend" / "out"`). `GET /` serves `index.html` from that directory with `200`, or returns status `503` with a diagnostic body when `index.html` is missing — never a placeholder dashboard. Exports a module-level `app = create_app()` so `uvicorn app.main:app --host 0.0.0.0 --port 8010` works. DB init, market providers and background tasks belong to later phases: keep those imports inside the factory (lazy) so `import app.main` succeeds using only phase-1 modules.
+- Architecture: "HTTP + entrypoint integration" (entrypoint wiring `def create_app(...) -> FastAPI`: config from env `MASSIVE_API_KEY`, `LLM_MOCK`, `OPENROUTER_API_KEY`, `FRONTEND_OUT_DIR`; mount static export from `FRONTEND_OUT_DIR` or `parents[2] / "frontend" / "out"`; `GET /` returns 503 diagnostic if `index.html` is missing); server launch command `uvicorn app.main:app --host 0.0.0.0 --port 8010`; "Requirements / project-foundation".
+- Interfaces: `def create_app(...) -> FastAPI`; module-level `app = create_app()`; root route `GET /` (200 static `index.html` or 503 diagnostic); health served through `app.api.include_routers`.
+- Depends on: finally/backend/pyproject.toml (fin-ahu), finally/backend/app/api/__init__.py (fin-f6e), finally/frontend/app/page.tsx (fin-ev2), finally/frontend/next.config.js (fin-vk6), finally/frontend/package.json (fin-2dq — for the static export consumed by the root route)
+- Consumed by: finally/backend/tests/test_health.py (fin-lbx)
+- Acceptance:
+  - `create_app()` returns a `FastAPI` instance; module-level `app` exists so `uvicorn app.main:app --host 0.0.0.0 --port 8010` is a valid launch command.
+  - `GET /api/health` returns `{"status": "ok"}` on the created app.
+  - `GET /` serves the built static export `index.html` when `FRONTEND_OUT_DIR` (or the default `finally/frontend/out`) contains it, and returns HTTP `503` with a diagnostic body when it does not; a placeholder HTML page is never returned.
+  - No CORS middleware (same-origin) and no auth.
+  - `cd finally/backend && uv run python -c "import app.main"` succeeds with only phase-1 modules present.
+- Verify: `(cd finally/backend && uv run python -c "import app.main")`
+
+### fin-lbx: finally/backend/tests/test_health.py
+- Scope: pytest suite proving the phase-1 health contract and the module import contract.
+- Architecture: "Unit tests" — `finally/backend/tests/test_health.py`: lazy init, tables, seed data, `/api/health`; "Requirements / project-foundation"; "Integration and testing" (backend tests run via `uv run pytest`).
+- Interfaces: uses `app.main.create_app` (fin-ykj) and the FastAPI `TestClient`; no exported symbols.
+- Depends on: finally/backend/app/main.py (fin-ykj), finally/backend/app/api/__init__.py (fin-f6e)
+- Consumed by: <none>
+- Acceptance:
+  - Test `GET /api/health` through the app from `create_app(...)` using `fastapi.testclient.TestClient`: status code `200` and JSON body exactly `{"status": "ok"}`.
+  - Test that `create_app(...)` returns a `fastapi.FastAPI` instance and that the `/api/health` route is registered on it.
+  - Test the root-route contract when the static export is absent: `GET /` returns status `503` with a diagnostic body (not `200` and not an HTML placeholder page).
+  - No trivial always-pass tests: every test asserts the response status/body or app state; no `assert True`, no import-only tests.
+- Verify: `(cd finally/backend && uv run pytest tests/test_health.py -q)`
 
 ## Notes on phase boundaries
 
