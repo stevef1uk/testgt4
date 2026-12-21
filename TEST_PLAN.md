@@ -380,23 +380,25 @@ Assertions:
 Requirement: Routes `GET /api/watchlist`, `POST /api/watchlist`, `DELETE /api/watchlist/{ticker}` with duplicate adds handled without duplicate rows.
 Level: integration
 Test file: finally/backend/tests/test_watchlist_api.py
-Bead ID: n/a
+Bead ID: fin-5g5
 Phase: watchlist-market-ui
 Scenarios:
 - `GET /api/watchlist` returns the seeded ten tickers with latest prices, previous price, change and change percent.
 - `POST /api/watchlist` adds a new ticker and it appears in the subsequent GET.
 - Duplicate `POST /api/watchlist` for an existing ticker is rejected or handled cleanly with no duplicate row.
 - `DELETE /api/watchlist/{ticker}` removes the ticker; a follow-up GET no longer lists it.
+- `DELETE /api/watchlist/{ticker}` for an unknown ticker returns 4xx and leaves the ten-row list unchanged (state-unchanged case; route implemented by fin-m08).
 Assertions:
 - Status codes and response shapes match the watchlist models.
 - Watchlist row count is ten after seed, eleven after add, nine after remove, and unchanged after a duplicate add.
+- Unknown-ticker DELETE returns a 4xx status and a subsequent GET still lists exactly ten tickers.
 
 
 ### watchlist-market-ui
 Requirement: Frontend `Watchlist`, `MarketOverview`, `Header`, `Sidebar`, `PriceChart` render live ticker rows with `$` prices, flash animation, sparklines, add/remove controls, and clicking a ticker selects the chart.
 Level: ui
 Test file: finally/test/specs/watchlist.spec.ts
-Bead ID: n/a
+Bead ID: fin-82q
 Phase: watchlist-market-ui
 Scenarios:
 - Type `PYPL` into the add-ticker control and submit → `PYPL` row appears.
@@ -404,10 +406,18 @@ Scenarios:
 - Re-adding `AAPL` shows an error or prevents a duplicate.
 - After an SSE push, a price element briefly receives a green/red flash class.
 - Each ticker row contains an SVG/canvas sparkline.
+- Header (bead fin-cto): `FinAlly` heading is visible and the connection-status element with its aria-label is visible.
+- Sidebar (bead fin-a2d): renders as a landmark with its spec data-testid visible on the page.
+- MarketOverview (bead fin-4t0): one row per tracked ticker with a numeric price; after a live SSE update the displayed price text changes within 5s.
+- PriceChart (bead fin-o24): clicking `AAPL` then `MSFT` in the watchlist switches the chart container label from `AAPL` to `MSFT`.
+- Page object (bead fin-3iv, Watchlist bead fin-06t): add and remove controls are driven by real clicks and typing, not static reads.
 Assertions:
 - Ticker text visible/hidden state matches the performed action in the real browser DOM.
 - At least one price matches `$[\d,.]+`.
 - Flash class observed on the updated price and a sparkline element exists per row.
+- Header heading text equals `FinAlly` and the connection-status element is visible; Sidebar landmark is visible.
+- MarketOverview row count equals 10 and at least one price text differs from its pre-update value within 5s.
+- PriceChart container label text equals the last clicked ticker after each selection.
 
 ### portfolio-visualisation-trading
 
