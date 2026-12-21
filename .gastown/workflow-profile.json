@@ -115,7 +115,7 @@
           "finally/frontend/app/page.tsx",
           "finally/frontend/app/globals.css"
         ],
-        "qa_verify_command": "test -f finally/backend/pyproject.toml && test -f finally/backend/app/main.py && test -f finally/backend/app/api/__init__.py && test -f finally/backend/tests/test_health.py && test -f finally/frontend/package.json && test -f finally/frontend/tsconfig.json && test -f finally/frontend/next.config.js && test -f finally/frontend/app/layout.tsx && test -f finally/frontend/app/page.tsx && test -f finally/frontend/app/globals.css && (cd finally/backend && uv sync && uv run python -c \"import app.main\") && (cd finally/backend && uv run pytest tests/test_health.py -q) && (cd finally/frontend && npm install --ignore-scripts) && (cd finally/frontend && npm run build)",
+        "qa_verify_command": "test -f finally/backend/pyproject.toml && test -f finally/backend/app/main.py && test -f finally/backend/app/api/__init__.py && test -f finally/backend/tests/test_health.py && test -f finally/frontend/package.json && test -f finally/frontend/tsconfig.json && test -f finally/frontend/next.config.js && test -f finally/frontend/app/layout.tsx && test -f finally/frontend/app/page.tsx && test -f finally/frontend/app/globals.css && (cd finally/backend && uv sync && test -f uv.lock && uv run python -c \"import app.main\") && (cd finally/backend && uv run pytest tests/test_health.py -q) && (cd finally/frontend && npm install --ignore-scripts) && (cd finally/frontend && npm run build)",
         "spec_focus": "Project Foundation"
       },
       {
@@ -289,7 +289,7 @@
           "finally/test/specs/navigation.spec.ts",
           "finally/test/specs/mvp.spec.ts"
         ],
-        "qa_verify_command": "test -f finally/frontend/app/polish.css && test -f finally/frontend/postcss.config.mjs && test -f finally/.gitignore && test -f finally/frontend/app/page.tsx && test -f finally/scripts/start_windows.ps1 && test -f finally/scripts/stop_windows.ps1 && test -f finally/test/specs/chat.spec.ts && test -f finally/test/specs/sse.spec.ts && test -f finally/test/specs/navigation.spec.ts && test -f finally/test/specs/mvp.spec.ts && (for c in Header Watchlist MarketOverview PriceChart PortfolioSummary PositionsTable TradingPanel ChatAssistant; do grep -q \"<$c\" finally/frontend/app/page.tsx || exit 1; done) && (cd finally/frontend && npm run build)",
+        "qa_verify_command": "test -f finally/frontend/app/polish.css && test -f finally/frontend/postcss.config.mjs && test -f finally/.gitignore && test -f finally/frontend/app/page.tsx && test -f finally/scripts/start_windows.ps1 && test -f finally/scripts/stop_windows.ps1 && test -f finally/test/specs/chat.spec.ts && test -f finally/test/specs/sse.spec.ts && test -f finally/test/specs/navigation.spec.ts && test -f finally/test/specs/mvp.spec.ts && (for c in Header Sidebar Watchlist MarketOverview PriceChart PortfolioSummary PositionsTable PortfolioHeatmap PnlChart TradingPanel ChatAssistant; do grep -q \"<$c\" finally/frontend/app/page.tsx || exit 1; done) && (cd finally/frontend && npm run build)",
         "depends_on": [
           "ai-trading-assistant"
         ],
@@ -297,12 +297,15 @@
         "file_dependencies": {
           "finally/frontend/app/page.tsx": [
             "finally/frontend/components/Header.tsx",
+            "finally/frontend/components/Sidebar.tsx",
             "finally/frontend/components/Watchlist.tsx",
             "finally/frontend/components/MarketOverview.tsx",
             "finally/frontend/components/PriceChart.tsx",
             "finally/frontend/components/PortfolioSummary.tsx",
             "finally/frontend/components/PositionsTable.tsx",
             "finally/frontend/components/TradingPanel.tsx",
+            "finally/frontend/components/PortfolioHeatmap.tsx",
+            "finally/frontend/components/PnlChart.tsx",
             "finally/frontend/components/ChatAssistant.tsx"
           ],
           "finally/frontend/postcss.config.mjs": [
