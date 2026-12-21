@@ -118,20 +118,30 @@ Assertions:
 - Backend assertions compare decoded JSON values and status codes.
 
 ### ai-trading-assistant
-Requirement: POST /api/chat injects live prices and portfolio state, returns clean natural-language text, auto-executes valid trades and watchlist changes, and is deterministic under LLM_MOCK=true with fallback from LiteLLM to direct OpenRouter HTTP.
-Level: unit
+Requirement: POST /api/chat injects live prices and portfolio state, returns clean natural-language text (never raw {...} JSON), auto-executes valid trades and watchlist changes, reports validation errors without changing state, and is deterministic under LLM_MOCK=true with fallback from LiteLLM to direct OpenRouter HTTP.
+Level: integration
 Test file: finally/backend/tests/test_llm.py
-Bead ID: pending
+Bead ID: fin-94f (test_llm.py), fin-1bs (prompts.py), fin-ae9 (parser.py), fin-6jx (chat_service.py), fin-3nv (routes_chat.py), fin-1rp (client.py), fin-bim (llm/__init__.py), fin-dsp (ChatAssistant.tsx), fin-byu (ChatAssistant.test.tsx), fin-c3t (chat.page.ts)
 Phase: ai-trading-assistant
 Scenarios:
-- Multi-key parser extracts message and trades from a mocked reply.
-- Malformed replies fall back to clean text without raw JSON.
-- Trade validation errors are reported and not executed.
-- LLM_MOCK=true returns a deterministic reply.
+- Prompt context: build_messages with watchlist prices renders each ticker as TICKER ($price) and includes portfolio cash with thousands separators.
+- Multi-key parser extracts message text from reply, response, message, or content keys and extracts a trade from an action-shaped object into ParsedReply.trade.
+- Malformed replies (broken JSON, fenced JSON, unparseable text) fall back to clean text with no raw JSON braces and trade=None, watchlist_actions=[].
+- Trade validation errors (insufficient cash, overselling) are reported in the reply and leave cash and positions unchanged.
+- Duplicate watchlist add creates no duplicate rows; removal of an absent ticker changes no state.
+- LLM_MOCK=true: two calls to call_llm with identical input return identical output without network access.
+- LiteLLM forced to raise: call_llm falls back to the direct OpenRouter HTTP path.
+- POST /api/chat: missing message returns 422; valid message returns 200 with message and actions array; executed trades appear in actions.
+- User and assistant messages persist in chat_messages with actions JSON.
+- ChatAssistant.test.tsx (frontend companion): stringified JSON reply renders as plain text with no braces; loading state shows while pending.
 Assertions:
-- Parsed message contains no raw curly-brace JSON.
-- Invalid trade produces an error entry and no portfolio change.
-- Two mock calls with the same input return identical output.
+- Prompt string contains "FinAlly, an AI trading assistant" and "AAPL ($190.50)"-style two-decimal price lines.
+- Parsed message contains no raw curly-brace JSON for multi-key, action-shaped, fenced, and malformed inputs.
+- Parsed trade dict has ticker, side, and quantity keys matching the input action.
+- Invalid trade produces an error entry in actions or reply text and no change to cash or position rows.
+- Two mock calls with the same input return identical strings.
+- Route status codes are 200 for valid body and 422 for missing message.
+- Chat history row count increases by two per turn with actions JSON stored.
 
 ### application-polish
 Requirement: The composed page mounts all eleven UI modules with no console or asset 404 errors; chat, SSE, navigation, and MVP journeys work in the browser.
