@@ -207,7 +207,7 @@ delivery_phases:
     qa_verify_command: 'test -f finally/backend/pyproject.toml && test -f finally/backend/app/main.py && test -f finally/backend/app/api/__init__.py && test -f finally/backend/tests/test_health.py && test -f finally/frontend/package.json && test -f finally/frontend/tsconfig.json && test -f finally/frontend/next.config.js && test -f finally/frontend/app/layout.tsx && test -f finally/frontend/app/page.tsx && test -f finally/frontend/app/globals.css && (cd finally/backend && uv sync && uv run python -c "import app.main") && (cd finally/backend && uv run pytest tests/test_health.py -q) && (cd finally/frontend && npm install --ignore-scripts) && (cd finally/frontend && npm run build)'
     depends_on: []
   - id: project-foundation-support
-    title: "Project Foundation"
+    title: "Project Foundation Support"
     spec_focus: "Project Foundation"
     required_files:
       - finally/backend/app/db/schema.sql

@@ -119,7 +119,7 @@
       },
       {
         "id": "project-foundation-support",
-        "title": "Project Foundation",
+        "title": "Project Foundation Support",
         "required_files": [
           "finally/backend/app/db/schema.sql",
           "finally/backend/app/db/seed.py",
