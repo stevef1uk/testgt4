@@ -1,39 +1,30 @@
 # Test Review — Database & Portfolio Engine
 
 ## Summary
-All in-scope tests pass; phase verify passed (exit 0). Future phases deferred.
+All tests pass; phase verify passed (33 passed, 1 warning in 0.34s).
 
-## In-scope phases
-- project-foundation (completed): finally/backend/tests/test_health.py present, non-empty.
-- project-foundation-support (completed): finally/backend/tests/test_schema.py present, non-empty.
-- core-market-infrastructure (completed): finally/backend/tests/test_market.py present, non-empty.
-- database-portfolio-engine (active): test_portfolio.py and test_portfolio_api.py present, substantive.
+## Scope
+- In-scope phases evaluated: database-portfolio-engine (active), project-foundation, project-foundation-support, core-market-infrastructure.
+- Future phases deferred (not evaluated): watchlist-market-ui, portfolio-visualisation-trading, ai-trading-assistant, application-polish, testing-release.
 
-## Phase verify
-`test -f finally/backend/app/db/__init__.py && test -f finally/backend/app/db/connection.py && test -f finally/backend/app/portfolio/__init__.py && test -f finally/backend/app/portfolio/repository.py && test -f finally/backend/app/portfolio/engine.py && test -f finally/backend/app/portfolio/snapshots.py && test -f finally/backend/app/api/schemas.py && test -f finally/backend/app/api/routes_portfolio.py && test -f finally/backend/tests/test_portfolio.py && test -f finally/backend/tests/test_portfolio_api.py && (cd finally/backend && uv run pytest tests/test_portfolio.py tests/test_portfolio_api.py -q)`
--> 32 passed, exit 0.
+## Per-requirement results
+### database-portfolio-engine — trade engine (unit)
+- Test file: finally/backend/tests/test_portfolio.py
+- Verify result: PASSED (33 passed)
+- Notes: 22 substantive tests. Real assertions cover weighted average cost, zero fees, buy/sell cash deltas, rejection of overspend/oversell/non-positive quantity/unknown ticker/invalid side with no DB mutation, snapshot persistence, mark-to-market valuation. No TODO/FIXME/stub markers.
 
-## Per-requirement results (active phase)
-### Market-order trade engine — PASS
-- finally/backend/tests/test_portfolio.py
-- Buy deducts cash / creates position / trade row; weighted average cost; zero fee;
-  insufficient cash rejected without mutation; non-positive qty, unknown ticker, invalid side
-  rejected; sell credits cash and removes position at zero; partial sell keeps avg cost;
-  short selling rejected without mutation; total value + snapshot recorded after trade.
-- Verify result: passed (32 passed).
+### database-portfolio-engine — portfolio API routes (integration)
+- Test file: finally/backend/tests/test_portfolio_api.py
+- Verify result: PASSED
+- Notes: 11 tests. Real TestClient assertions through FastAPI + router cover GET /api/portfolio, POST /api/portfolio/trade, GET /api/portfolio/history, 4xx rejections leaving state unchanged, 422 validation, canonical route set check. No stubs.
 
-### Portfolio API routes — PASS
-- finally/backend/tests/test_portfolio_api.py
-- test_router_defines_exactly_the_canonical_routes; GET /api/portfolio (empty + marked-to-market);
-  POST /api/portfolio/trade buy/sell success shapes; rejections return 4xx with error and no
-  state change; request validation errors; GET /api/portfolio/history (empty list and one
-  snapshot per trade chronologically).
-- Verify result: passed.
+### Completed in-scope phases
+- project-foundation: finally/backend/tests/test_health.py — present, substantive.
+- project-foundation-support: finally/backend/tests/test_schema.py — present, substantive.
+- core-market-infrastructure: finally/backend/tests/test_market.py — present, substantive.
 
-## Deferred (out of scope)
-watchlist-market-ui, portfolio-visualisation-trading, ai-trading-assistant, application-polish,
-testing-release — deferred to their delivery phases. No future-phase test files required here.
+## Bead ownership
+Active-phase test files owned by closed beads: fin-chp (test_portfolio.py), fin-xyf (test_portfolio_api.py); production files by fin-4uy, fin-8x5, fin-aha etc. — all closed, accepted implementation phase.
 
 ## Overall assessment
-Phase verify green. In-scope test files exist, contain real assertions (no TODO/FIXME/assert True),
-and cover every requirement row of the active phase database-portfolio-engine. PASS.
+PASS. All in-scope TEST_PLAN.md rows have existing test files with real assertions; the phase verify command exits green.
