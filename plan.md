@@ -3,6 +3,16 @@
 Active phase: `portfolio-visualisation-trading` (Portfolio Visualisation & Trading).
 Scope: the 10 `required_files` of this phase only. Later phases (ai-trading-assistant, application-polish, testing-release) are out of scope.
 
+## Phase verification gate
+
+The phase is complete only when this shared gate passes from the town root:
+
+```
+test -f finally/frontend/components/PortfolioSummary.tsx && test -f finally/frontend/components/TradingPanel.tsx && test -f finally/frontend/components/PositionsTable.tsx && test -f finally/frontend/components/PnlChart.tsx && test -f finally/frontend/components/PortfolioHeatmap.tsx && test -f finally/backend/tests/test_trading_flow.py && test -f finally/test/pages/trade.page.ts && test -f finally/test/pages/portfolio.page.ts && test -f finally/test/specs/trading.spec.ts && test -f finally/test/specs/portfolio.spec.ts && (cd finally/backend && uv run pytest tests/test_portfolio_api.py tests/test_trading_flow.py -q) && (cd finally/frontend && npm run build)
+```
+
+Playwright specs for this phase are verified by file presence and content checks only. Full `npx playwright test --project=chromium` execution needs `finally/test/playwright.config.ts`, which belongs to the later `testing-release` phase, so it is deferred there.
+
 ## Ordering rationale
 
 Unresolved debt comes first. Frontend components come before backend trading-flow tests, which come before page objects, which come before specs that drive them. Components are ordered by their dependency on the shared portfolio data shape. No already-green artifacts exist in this phase.
@@ -119,7 +129,7 @@ Unresolved debt comes first. Frontend components come before backend trading-flo
   - Buying 999999 shows an error and leaves cash unchanged.
   - Selling 999999 shows an error and leaves the position unchanged.
   - Assertions check rendered `$` values and quantities, not only element visibility.
-- Verify: `cd finally/test && npx playwright test specs/trading.spec.ts --project=chromium`
+- Verify: `test -f finally/test/specs/trading.spec.ts && grep -q "TradePage" finally/test/specs/trading.spec.ts && grep -q "999999" finally/test/specs/trading.spec.ts` (full Playwright execution deferred to testing-release, which adds `playwright.config.ts`)
 
 ### fin-5cj: finally/test/specs/portfolio.spec.ts
 - Scope: Playwright spec for the portfolio views.
@@ -132,7 +142,8 @@ Unresolved debt comes first. Frontend components come before backend trading-flo
   - The heatmap contains at least one rectangle after a buy.
   - The P&L chart renders with data points after at least two trades.
   - On a fresh start the summary shows `$10,000` total value and no position rows.
-- Verify: `cd finally/test && npx playwright test specs/portfolio.spec.ts --project=chromium`
+- Verify: `test -f finally/test/specs/portfolio.spec.ts && grep -q "PortfolioPage" finally/test/specs/portfolio.spec.ts && grep -q "portfolio-heatmap" finally/test/specs/portfolio.spec.ts` (full Playwright execution deferred to testing-release, which adds `playwright.config.ts`)
 
 ## Future considerations
-- None for this phase. Chat-driven trades and the composed page belong to later phases.
+- Full Playwright execution for `trading.spec.ts` and `portfolio.spec.ts` (`npx playwright test --project=chromium`) belongs to the `testing-release` phase, once `finally/test/playwright.config.ts` exists.
+- Chat-driven trades and the composed page belong to later phases.
