@@ -130,14 +130,19 @@
           "finally/.env.example",
           "finally/scripts/start_mac.sh",
           "finally/scripts/stop_mac.sh",
-          "finally/db/.gitkeep"
+          "finally/backend/uv.lock"
         ],
-        "qa_verify_command": "test -f finally/backend/app/db/schema.sql && test -f finally/backend/app/db/seed.py && test -f finally/backend/tests/test_schema.py && test -f finally/Dockerfile && test -f finally/docker-compose.yml && test -f finally/.env.example && test -f finally/scripts/start_mac.sh && test -f finally/scripts/stop_mac.sh && test -f finally/db/.gitkeep && (cd finally/frontend && npm install --ignore-scripts) && (cd finally/frontend && npm run build) && test -f finally/frontend/next-env.d.ts && (cd finally/backend && uv run pytest tests/test_schema.py -q)",
+        "qa_verify_command": "test -f finally/backend/app/db/schema.sql && test -f finally/backend/app/db/seed.py && test -f finally/backend/tests/test_schema.py && test -f finally/Dockerfile && test -f finally/docker-compose.yml && test -f finally/.env.example && test -f finally/scripts/start_mac.sh && test -f finally/scripts/stop_mac.sh && test -f finally/backend/uv.lock && (cd finally/frontend && npm install --ignore-scripts) && (cd finally/frontend && npm run build) && test -f finally/frontend/next-env.d.ts && (cd finally/backend && uv run pytest tests/test_schema.py -q)",
         "depends_on": [
           "project-foundation"
         ],
         "spec_focus": "Project Foundation",
         "file_dependencies": {
+          "finally/Dockerfile": [
+            "finally/backend/pyproject.toml",
+            "finally/backend/uv.lock",
+            "finally/backend/app/main.py"
+          ],
           "finally/backend/tests/test_schema.py": [
             "finally/backend/app/db/schema.sql",
             "finally/backend/app/db/seed.py"
@@ -156,9 +161,9 @@
           "finally/backend/app/market/stream.py",
           "finally/backend/app/market/poller.py",
           "finally/backend/tests/test_market.py",
-          "finally/backend/uv.lock"
+          "finally/db/.gitkeep"
         ],
-        "qa_verify_command": "test -f finally/backend/app/market/__init__.py && test -f finally/backend/app/market/base.py && test -f finally/backend/app/market/simulator.py && test -f finally/backend/app/market/massive_client.py && test -f finally/backend/app/market/cache.py && test -f finally/backend/app/market/stream.py && test -f finally/backend/app/market/poller.py && test -f finally/backend/tests/test_market.py && test -f finally/backend/uv.lock && (cd finally/backend && uv run pytest tests/test_market.py -q)",
+        "qa_verify_command": "test -f finally/backend/app/market/__init__.py && test -f finally/backend/app/market/base.py && test -f finally/backend/app/market/simulator.py && test -f finally/backend/app/market/massive_client.py && test -f finally/backend/app/market/cache.py && test -f finally/backend/app/market/stream.py && test -f finally/backend/app/market/poller.py && test -f finally/backend/tests/test_market.py && test -f finally/db/.gitkeep && (cd finally/backend && uv run pytest tests/test_market.py -q)",
         "depends_on": [
           "project-foundation-support"
         ],
