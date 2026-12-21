@@ -41,13 +41,6 @@
     },
     {
       "stack": "python",
-      "rule": "QA lesson: {\"summary\":\"The verification command passed (32 tests), but passing tests do not resolve the identified spec and coverage defects",
-      "source": "qa_rework",
-      "hits": 1,
-      "updated_at": "2026-12-21T16:09:55Z"
-    },
-    {
-      "stack": "python",
       "rule": "Test review lesson: LLM emitted repeated non-terminal outcome JSON — forcing implementation fail back to planning after consecutive no-...",
       "source": "qa_rework",
       "hits": 1,
@@ -59,6 +52,13 @@
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-12-21T16:13:34Z"
+    },
+    {
+      "stack": "python",
+      "rule": "QA lesson: Root cause: The database package marker file finally/backend/app/db/__init__.py exports __version__ = \"0.1.0\" which contradict...",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-12-21T16:17:39Z"
     }
   ]
 }
