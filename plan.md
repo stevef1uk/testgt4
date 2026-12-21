@@ -120,9 +120,10 @@ Unresolved debt comes first. Frontend components come before backend trading-flo
 ### fin-vh4: finally/test/specs/trading.spec.ts
 - Scope: Playwright spec for the buy and sell workflow in the browser.
 - Architecture: testing-and-e2e §3 "Trading".
-- Interfaces: Playwright `test.describe` using `TradePage`.
+- Interfaces: file-level `describe` from `@playwright/test` (never `test.describe` inside a test body) using `TradePage`.
 - Depends on: `finally/test/pages/trade.page.ts`.
 - Consumed by: `finally/test/e2e.spec.ts` (testing-release).
+- Grouping: file-level `describe` blocks only; no `test.describe()` call inside a test body, so the Playwright runner accepts the file.
 - Acceptance:
   - Buying 10 AAPL decreases the cash balance by 10 × price and shows a position row with quantity 10.
   - Selling 5 AAPL increases cash and reduces the position quantity to 5.
@@ -134,9 +135,10 @@ Unresolved debt comes first. Frontend components come before backend trading-flo
 ### fin-5cj: finally/test/specs/portfolio.spec.ts
 - Scope: Playwright spec for the portfolio views.
 - Architecture: testing-and-e2e §3 "Portfolio".
-- Interfaces: Playwright `test.describe` using `PortfolioPage` and `TradePage`.
+- Interfaces: file-level `describe` from `@playwright/test` (never `test.describe` inside a test body) using `PortfolioPage` and `TradePage`.
 - Depends on: `finally/test/pages/portfolio.page.ts`, `finally/test/pages/trade.page.ts`.
 - Consumed by: `finally/test/e2e.spec.ts` (testing-release).
+- Grouping: file-level `describe` blocks only; no `test.describe()` call inside a test body, so the Playwright runner accepts the file.
 - Acceptance:
   - After buying AAPL, the positions table shows the ticker, quantity, and average cost.
   - The heatmap contains at least one rectangle after a buy.
