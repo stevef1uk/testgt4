@@ -335,5 +335,6 @@
       "docs/specs/delivery-phases.md"
     ]
   },
-  "test_plan_reviewed": false
+  "test_plan_reviewed": true,
+  "test_plan_frozen": true
 }
