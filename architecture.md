@@ -153,9 +153,9 @@ Chat response contract (`finally/backend/app/api/schemas.py`, `ChatResponse`): `
 
 Entrypoint wiring (`finally/backend/app/main.py`, `def create_app(...) -> FastAPI`):
 1. Resolve config from environment (`MASSIVE_API_KEY`, `LLM_MOCK`, `OPENROUTER_API_KEY`, `FRONTEND_OUT_DIR`).
-2. Call `init_db` to create the schema and seed defaults if missing. Not wired in `project-foundation`; the call is added by the `database-portfolio-engine` amendment of `finally/backend/app/main.py` as a lazy import inside the startup hook.
-3. Build `PriceCache` and select the provider (Massive when the key is non-empty, otherwise simulator). Added by the `core-market-infrastructure` amendment with lazy imports; `project-foundation` does not import `app.market`.
-4. Start the background market task and the 30s snapshot task on app startup (`core-market-infrastructure` amendment; snapshot loop wired in `database-portfolio-engine`).
+2. Call `init_db` at startup: DEFERRED. `finally/backend/app/main.py` is owned by `project-foundation` and must not import `app.db` there. No phase's `required_files` assigns startup `init_db` wiring, so `database-portfolio-engine` and `core-market-infrastructure` do not wire it; it is added only by the later SPEC-designated phase that owns startup integration, as a lazy import inside the startup hook (see Delivery phases).
+3. Provider selection (`PriceCache` construction and Massive-vs-simulator choice from `MASSIVE_API_KEY`): DEFERRED from `core-market-infrastructure`. That phase delivers only the `finally/backend/app/market/` modules and tests listed in its `required_files`; `finally/backend/app/main.py` is not in its scope, and `project-foundation` does not import `app.market`.
+4. Background market task and 30s snapshot task on app startup: DEFERRED. Neither `core-market-infrastructure` nor `database-portfolio-engine` owns `finally/backend/app/main.py` wiring; the startup hooks are added only by the later SPEC-designated phase that owns runtime startup integration, using lazy imports, and never as an amendment to a completed phase.
 5. Register routers from `finally/backend/app/api/__init__.py`.
 6. Mount static export from `FRONTEND_OUT_DIR` or `parents[2] / "frontend" / "out"`; `GET /` returns 503 diagnostic if `index.html` is missing.
 
