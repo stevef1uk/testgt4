@@ -4,7 +4,7 @@ Active phase: `watchlist-market-ui` (Watchlist & Market UI). Depends on `databas
 
 Scope: only the 10 `required_files` of this phase. No bead outside this list is created. Later phases (portfolio-visualisation-trading, ai-trading-assistant, application-polish, testing-release) are out of scope.
 
-Queue order: backend routes first (unresolved), then backend tests, then frontend components, then the E2E harness (page object, spec, package manifest). Dependency edges are explicit in each block.
+Queue order: backend routes first (in progress, shared gate depends on it), then backend tests, then frontend components, then the E2E harness (package manifest, page object, spec). Dependency edges are explicit in each block.
 
 ## Bead map
 
@@ -13,7 +13,7 @@ Queue order: backend routes first (unresolved), then backend tests, then fronten
 - Architecture: "Watchlist CRUD and portfolio/trade REST routes"; "HTTP + entrypoint integration"; "Requirements / watchlist-market-ui".
 - Interfaces: router exported from this module and registered by `finally/backend/app/api/__init__.py` (no other route aliases).
 - Depends on: `finally/backend/app/portfolio/repository.py` (watchlist CRUD), `finally/backend/app/api/schemas.py` (`WatchlistItem`, `WatchlistAddRequest`), `finally/backend/app/market/cache.py` (`PriceCache.get`/`all` for latest prices).
-- Consumed by: `finally/backend/tests/test_watchlist_api.py`, `finally/test/specs/watchlist.spec.ts` (via API helpers), `finally/frontend/components/Watchlist.tsx` (runtime HTTP).
+- Consumed by: `finally/backend/tests/test_watchlist_api.py`, `finally/frontend/components/Watchlist.tsx` (runtime HTTP), `finally/test/specs/watchlist.spec.ts` (runtime HTTP via inline `page.request`).
 - Acceptance:
   - `GET /api/watchlist` returns the 10 seeded tickers (`AAPL, GOOGL, MSFT, AMZN, TSLA, NVDA, META, JPM, V, NFLX`) with latest price per ticker.
   - `POST /api/watchlist` adds a ticker; a duplicate add returns success without creating a second row.
@@ -39,7 +39,7 @@ Queue order: backend routes first (unresolved), then backend tests, then fronten
 - Architecture: Frontend "Header" module; SPEC acceptance 1 (heading, `$10,000` cash, connection indicator).
 - Interfaces: default-exported React component `Header`, mounted by `finally/frontend/app/page.tsx`; uses exact `data-testid`/`aria-label` values from `docs/specs/frontend-ui.md`.
 - Depends on: `finally/frontend/package.json`, `finally/frontend/tsconfig.json` (project-foundation).
-- Consumed by: `finally/frontend/app/page.tsx` (application-polish mount), `finally/test/pages/watchlist.page.ts` (connection indicator locator).
+- Consumed by: `finally/frontend/app/page.tsx` (mount), `finally/test/pages/watchlist.page.ts` (connection indicator locator).
 - Acceptance:
   - Renders text `FinAlly`.
   - Shows connection status element with an `aria-label` matching the spec.
@@ -62,7 +62,7 @@ Queue order: backend routes first (unresolved), then backend tests, then fronten
 - Architecture: Frontend "MarketOverview" module; SPEC acceptance 2 (live prices over SSE).
 - Interfaces: default-exported React component `MarketOverview`; consumes the price stream from `GET /api/stream/prices` via EventSource.
 - Depends on: `finally/backend/app/market/stream.py` (`price_event_stream`, served at `/api/stream/prices`), `finally/frontend/package.json`.
-- Consumed by: `finally/frontend/app/page.tsx`; `finally/test/specs/watchlist.spec.ts` (overview assertions).
+- Consumed by: `finally/frontend/app/page.tsx`; `finally/test/specs/watchlist.spec.ts` (overview assertions via rendered values).
 - Acceptance:
   - Renders one row per tracked ticker with a numeric price (not an empty cell).
   - Subscribes to `EventSource` on `/api/stream/prices` and updates on each event.
@@ -95,10 +95,10 @@ Queue order: backend routes first (unresolved), then backend tests, then fronten
 
 ### fin-dkk: finally/test/package.json
 - Scope: Playwright E2E harness manifest with `@playwright/test` as a dev dependency and an `e2e` script.
-- Architecture: "E2E harness files"; "E2E / integration testing" Playwright config under `finally/test/`.
+- Architecture: "E2E harness files"; Playwright config under `finally/test/`.
 - Interfaces: none (manifest only).
 - Depends on: none (new package in `finally/test/`).
-- Consumed by: `finally/test/pages/watchlist.page.ts`, `finally/test/specs/watchlist.spec.ts`; later phase `testing-release` uses `npx playwright test --project=chromium`.
+- Consumed by: `finally/test/pages/watchlist.page.ts`, `finally/test/specs/watchlist.spec.ts`.
 - Acceptance:
   - Declares `@playwright/test` as a dev dependency.
   - Does not add extra runtime dependencies not required by SPEC.
@@ -117,12 +117,12 @@ Queue order: backend routes first (unresolved), then backend tests, then fronten
 
 ### fin-82q: finally/test/specs/watchlist.spec.ts
 - Scope: Playwright spec for watchlist add and remove through the UI, verified against the API.
-- Architecture: "Specs" list; `watchlist.spec.ts` adds and removes a ticker through the UI and verifies API state.
-- Interfaces: test cases only; uses `WatchlistPage` and `finally/test/api/helpers.ts`.
+- Architecture: "Specs" list; `watchlist.spec.ts` adds and removes a ticker through the UI and verifies API state via inline `page.request` calls against `GET /api/watchlist`.
+- Interfaces: test cases only; uses `WatchlistPage` from `finally/test/pages/watchlist.page.ts` and Playwright's built-in `page.request`. No shared API helper module is imported in this phase.
 - Depends on: `finally/test/pages/watchlist.page.ts` (fin-3iv), `finally/test/package.json` (fin-dkk), `finally/backend/app/api/routes_watchlist.py` (fin-m08).
 - Consumed by: `testing-release` Chromium gate.
 - Acceptance:
-  - Adds a ticker via the UI, then asserts `GET /api/watchlist` includes it.
+  - Adds a ticker via the UI, then asserts `GET /api/watchlist` (via `page.request`) includes it.
   - Removes the ticker via the UI, then asserts the API no longer lists it.
   - Assertions check rendered values or API state changes, not only element presence.
 - Verify: `cd finally/test && npm install --ignore-scripts && test -f specs/watchlist.spec.ts`
