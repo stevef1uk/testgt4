@@ -92,7 +92,6 @@
       "finally/test/specs/navigation.spec.ts",
       "finally/test/specs/mvp.spec.ts",
       "finally/backend/app/market/__init__.py",
-      "finally/backend/app/db/__init__.py",
       "finally/backend/app/portfolio/__init__.py",
       "finally/test/package.json",
       "finally/backend/app/llm/__init__.py"
@@ -120,9 +119,9 @@
         "id": "project-foundation-support",
         "title": "Project Foundation Support",
         "required_files": [
+          "finally/backend/app/db/connection.py",
           "finally/backend/app/db/schema.sql",
           "finally/backend/app/db/seed.py",
-          "finally/backend/tests/test_schema.py",
           "finally/frontend/next-env.d.ts",
           "finally/Dockerfile",
           "finally/docker-compose.yml",
@@ -131,7 +130,7 @@
           "finally/scripts/stop_mac.sh",
           "finally/db/.gitkeep"
         ],
-        "qa_verify_command": "test -f finally/backend/app/db/schema.sql && test -f finally/backend/app/db/seed.py && test -f finally/backend/tests/test_schema.py && test -f finally/frontend/next-env.d.ts && test -f finally/Dockerfile && test -f finally/docker-compose.yml && test -f finally/.env.example && test -f finally/scripts/start_mac.sh && test -f finally/scripts/stop_mac.sh && test -f finally/db/.gitkeep && (cd finally/frontend && npm install --ignore-scripts) && (cd finally/frontend && npm run build) && (cd finally/backend && uv run pytest tests/test_schema.py -q)",
+        "qa_verify_command": "test -f finally/backend/app/db/connection.py && test -f finally/backend/app/db/schema.sql && test -f finally/backend/app/db/seed.py && test -f finally/frontend/next-env.d.ts && test -f finally/Dockerfile && test -f finally/docker-compose.yml && test -f finally/.env.example && test -f finally/scripts/start_mac.sh && test -f finally/scripts/stop_mac.sh && test -f finally/db/.gitkeep && (cd finally/backend && uv run python -c \"import os, tempfile; from app.db.connection import init_db; init_db(os.path.join(tempfile.mkdtemp(), \\\"finally.db\\\"))\") && (cd finally/frontend && npm install --ignore-scripts) && (cd finally/frontend && npm run build)",
         "depends_on": [
           "project-foundation"
         ],
@@ -161,8 +160,6 @@
         "id": "database-portfolio-engine",
         "title": "Database & Portfolio Engine",
         "required_files": [
-          "finally/backend/app/db/__init__.py",
-          "finally/backend/app/db/connection.py",
           "finally/backend/app/portfolio/__init__.py",
           "finally/backend/app/portfolio/repository.py",
           "finally/backend/app/portfolio/engine.py",
@@ -170,13 +167,21 @@
           "finally/backend/app/api/schemas.py",
           "finally/backend/app/api/routes_portfolio.py",
           "finally/backend/tests/test_portfolio.py",
-          "finally/backend/tests/test_portfolio_api.py"
+          "finally/backend/tests/test_portfolio_api.py",
+          "finally/backend/tests/test_schema.py"
         ],
-        "qa_verify_command": "test -f finally/backend/app/db/__init__.py && test -f finally/backend/app/db/connection.py && test -f finally/backend/app/portfolio/__init__.py && test -f finally/backend/app/portfolio/repository.py && test -f finally/backend/app/portfolio/engine.py && test -f finally/backend/app/portfolio/snapshots.py && test -f finally/backend/app/api/schemas.py && test -f finally/backend/app/api/routes_portfolio.py && test -f finally/backend/tests/test_portfolio.py && test -f finally/backend/tests/test_portfolio_api.py && (cd finally/backend && uv run pytest tests/test_portfolio.py tests/test_portfolio_api.py -q)",
+        "qa_verify_command": "test -f finally/backend/app/portfolio/__init__.py && test -f finally/backend/app/portfolio/repository.py && test -f finally/backend/app/portfolio/engine.py && test -f finally/backend/app/portfolio/snapshots.py && test -f finally/backend/app/api/schemas.py && test -f finally/backend/app/api/routes_portfolio.py && test -f finally/backend/tests/test_portfolio.py && test -f finally/backend/tests/test_portfolio_api.py && test -f finally/backend/tests/test_schema.py && (cd finally/backend && uv run pytest tests/test_schema.py tests/test_portfolio.py tests/test_portfolio_api.py -q)",
         "depends_on": [
           "core-market-infrastructure"
         ],
-        "spec_focus": "Database & Portfolio Engine"
+        "spec_focus": "Database & Portfolio Engine",
+        "file_dependencies": {
+          "finally/backend/tests/test_schema.py": [
+            "finally/backend/app/db/connection.py",
+            "finally/backend/app/db/schema.sql",
+            "finally/backend/app/db/seed.py"
+          ]
+        }
       },
       {
         "id": "watchlist-market-ui",
