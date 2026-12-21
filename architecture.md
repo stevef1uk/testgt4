@@ -164,8 +164,11 @@ Server launch command (verbatim from SPEC):
 
 Phases follow the SPEC delivery contract in dependency order, using the canonical phase IDs verbatim.
 
-#### Project Foundation (`project-foundation`, `project-foundation-support`)
-Runnable skeleton: FastAPI `uv` project, Next.js static export, SQLite schema and seed, Dockerfile, docker-compose, `.env.example`, start/stop scripts, `/api/health`. Owned by the two Phase 1 phase IDs above; `finally/backend/tests/test_schema.py` is owned by `project-foundation-support`.
+#### Project Foundation (`project-foundation`)
+Runnable skeleton: FastAPI `uv` project with `create_app` in `finally/backend/app/main.py`, `GET /api/health`, Next.js static export skeleton in `finally/frontend/`, and `GET /` serving the export or a 503 diagnostic. Owned by `project-foundation` only.
+
+#### Project Foundation Support (`project-foundation-support`)
+SQLite schema and lazy seed (`finally/backend/app/db/schema.sql`, `finally/backend/app/db/seed.py`), `finally/backend/tests/test_schema.py`, `finally/frontend/next-env.d.ts`, two-stage `finally/Dockerfile`, `finally/docker-compose.yml`, `finally/.env.example`, macOS start and stop scripts, and the `finally/db/.gitkeep` volume placeholder. Depends on `project-foundation`.
 
 #### Core Market Infrastructure (`core-market-infrastructure`)
 
@@ -257,7 +260,7 @@ delivery_phases:
       - finally/backend/tests/test_portfolio.py
       - finally/backend/tests/test_portfolio_api.py
     qa_verify_command: 'test -f finally/backend/app/db/__init__.py && test -f finally/backend/app/db/connection.py && test -f finally/backend/app/portfolio/__init__.py && test -f finally/backend/app/portfolio/repository.py && test -f finally/backend/app/portfolio/engine.py && test -f finally/backend/app/portfolio/snapshots.py && test -f finally/backend/app/api/schemas.py && test -f finally/backend/app/api/routes_portfolio.py && test -f finally/backend/tests/test_portfolio.py && test -f finally/backend/tests/test_portfolio_api.py && (cd finally/backend && uv run pytest tests/test_portfolio.py tests/test_portfolio_api.py -q)'
-    depends_on: [core-market-infrastructure, project-foundation-support]
+    depends_on: [core-market-infrastructure]
     file_dependencies:
       finally/backend/app/portfolio/repository.py: [finally/backend/app/db/connection.py, finally/backend/app/db/__init__.py]
   - id: watchlist-market-ui
@@ -321,7 +324,7 @@ delivery_phases:
       - finally/test/specs/sse.spec.ts
       - finally/test/specs/navigation.spec.ts
       - finally/test/specs/mvp.spec.ts
-    qa_verify_command: 'test -f finally/frontend/app/polish.css && test -f finally/.gitignore && test -f finally/frontend/app/page.tsx && test -f finally/scripts/start_windows.ps1 && test -f finally/scripts/stop_windows.ps1 && test -f finally/test/specs/chat.spec.ts && test -f finally/test/specs/sse.spec.ts && test -f finally/test/specs/navigation.spec.ts && test -f finally/test/specs/mvp.spec.ts && (for c in Header Sidebar Watchlist MarketOverview PriceChart PortfolioSummary PositionsTable PortfolioHeatmap PnlChart TradingPanel ChatAssistant; do grep -q "<$c" finally/frontend/app/page.tsx || exit 1; done) && (cd finally/frontend && npm run build)'
+    qa_verify_command: 'test -f finally/frontend/app/polish.css && test -f finally/.gitignore && test -f finally/frontend/app/page.tsx && test -f finally/scripts/start_windows.ps1 && test -f finally/scripts/stop_windows.ps1 && test -f finally/test/specs/chat.spec.ts && test -f finally/test/specs/sse.spec.ts && test -f finally/test/specs/navigation.spec.ts && test -f finally/test/specs/mvp.spec.ts && (for c in Header Watchlist MarketOverview PriceChart PortfolioSummary PositionsTable TradingPanel ChatAssistant; do grep -q "<$c" finally/frontend/app/page.tsx || exit 1; done) && (cd finally/frontend && npm run build)'
     depends_on: [ai-trading-assistant]
     file_dependencies:
       finally/frontend/app/page.tsx: [finally/frontend/components/Header.tsx, finally/frontend/components/Watchlist.tsx, finally/frontend/components/MarketOverview.tsx, finally/frontend/components/PriceChart.tsx, finally/frontend/components/PortfolioSummary.tsx, finally/frontend/components/PositionsTable.tsx, finally/frontend/components/TradingPanel.tsx, finally/frontend/components/ChatAssistant.tsx]
@@ -405,6 +408,8 @@ Multi-stage build steps:
 2. Stage 2 runtime (`python:3.12-slim`): installs `uv`; copies `finally/backend/pyproject.toml` and `finally/backend/app/`; runs `uv sync --no-dev`; copies the export with `COPY --from=frontend-builder /build/finally/frontend/out /app/frontend/out`.
 3. The `/app/frontend/out` handoff matches the default `FRONTEND_OUT_DIR` resolution `parents[2] / "frontend" / "out"` used by `finally/backend/app/main.py`, so `GET /` serves the real dashboard with no placeholder.
 
+Docker COPY inputs are limited to files that exist by the time they are needed. The `finally/backend/uv.lock` lockfile is a tool output of `uv sync` in project-foundation and is copied with `finally/backend/pyproject.toml`; the image itself is exercised by `finally/test/docker-compose.test.yml` in testing-release, not by the project-foundation-support gate.
+
 Exposed port: `EXPOSE 8010`, published on the host as `-p 8010:8010`.
 
 Server entrypoint: the Dockerfile uses `ENTRYPOINT ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8010"]` and no separate `CMD`, so the container runs the SPEC launch command `uvicorn app.main:app --host 0.0.0.0 --port 8010` verbatim.
@@ -422,7 +427,7 @@ RUN npm install --ignore-scripts && npm run build
 FROM python:3.12-slim
 RUN pip install --no-cache-dir uv
 WORKDIR /app/backend
-COPY finally/backend/pyproject.toml ./
+COPY finally/backend/pyproject.toml finally/backend/uv.lock ./
 COPY finally/backend/app ./app
 RUN uv sync --no-dev
 COPY --from=frontend-builder /build/finally/frontend/out /app/frontend/out
