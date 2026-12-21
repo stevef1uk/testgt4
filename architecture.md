@@ -27,6 +27,7 @@ Backend files:
 - `finally/backend/app/api/routes_portfolio.py`
 - `finally/backend/app/api/routes_watchlist.py`
 - `finally/backend/app/api/routes_chat.py`
+- `finally/backend/app/db/__init__.py`
 - `finally/backend/app/db/connection.py`
 - `finally/backend/app/db/schema.sql`
 - `finally/backend/app/db/seed.py`
@@ -77,6 +78,8 @@ Frontend files:
 - `finally/frontend/components/PortfolioHeatmap.tsx`
 - `finally/frontend/components/ChatAssistant.tsx`
 - `finally/frontend/components/ChatAssistant.test.tsx`
+
+Frontend styling and assets: styling is plain CSS in `finally/frontend/app/globals.css` and `finally/frontend/app/polish.css`, per docs/specs/frontend-ui.md. No Tailwind configuration, lib/ modules, or public/ assets are listed in SPEC required_files, so none is planned here.
 
 Repository-level and script files:
 - `finally/Dockerfile`
@@ -162,7 +165,7 @@ Server launch command (verbatim from SPEC):
 Phases follow the SPEC delivery contract in dependency order, using the canonical phase IDs verbatim.
 
 ### Project Foundation (`project-foundation`, `project-foundation-support`)
-Runnable skeleton: FastAPI `uv` project, Next.js static export, SQLite schema and seed, Dockerfile, docker-compose, `.env.example`, start/stop scripts, `/api/health`. Owned by the two Phase 1 phase IDs above.
+Runnable skeleton: FastAPI `uv` project, Next.js static export, SQLite schema and seed, Dockerfile, docker-compose, `.env.example`, start/stop scripts, `/api/health`. Owned by the two Phase 1 phase IDs above; `finally/backend/tests/test_schema.py` is owned by `project-foundation-support`.
 
 ### Core Market Infrastructure (`core-market-infrastructure`)
 
@@ -170,7 +173,7 @@ Runnable skeleton: FastAPI `uv` project, Next.js static export, SQLite schema an
 `MarketDataProvider`, GBM simulator, Massive REST client, `PriceCache`, background poller, and `GET /api/stream/prices` SSE.
 
 ### Database & Portfolio Engine (`database-portfolio-engine`)
-Repository layer (uses the `get_connection`/`init_db` helpers delivered in `project-foundation-support`) and `finally/backend/tests/test_schema.py` verifying lazy init, tables and seed data, trade engine with buy/sell validation and weighted average cost, 30s and post-trade snapshots, portfolio schemas and routes.
+Repository layer (uses the `get_connection`/`init_db` helpers delivered in `project-foundation-support`; `finally/backend/app/db/__init__.py` marks the `db` package), trade engine with buy/sell validation and weighted average cost, 30s and post-trade snapshots, portfolio schemas and routes.
 
 ### Watchlist & Market UI (`watchlist-market-ui`)
 Watchlist routes and tests, `Header`, `Sidebar`, `MarketOverview`, `Watchlist`, `PriceChart`, and the watchlist page object and spec.
@@ -213,15 +216,17 @@ delivery_phases:
       - finally/backend/app/db/connection.py
       - finally/backend/app/db/schema.sql
       - finally/backend/app/db/seed.py
+      - finally/backend/tests/test_schema.py
       - finally/frontend/next-env.d.ts
       - finally/Dockerfile
       - finally/docker-compose.yml
       - finally/.env.example
       - finally/scripts/start_mac.sh
       - finally/scripts/stop_mac.sh
-      - finally/db/.gitkeep
-    qa_verify_command: 'test -f finally/backend/app/db/connection.py && test -f finally/backend/app/db/schema.sql && test -f finally/backend/app/db/seed.py && test -f finally/frontend/next-env.d.ts && test -f finally/Dockerfile && test -f finally/docker-compose.yml && test -f finally/.env.example && test -f finally/scripts/start_mac.sh && test -f finally/scripts/stop_mac.sh && test -f finally/db/.gitkeep && (cd finally/backend && uv run python -c "import os, tempfile; from app.db.connection import init_db; init_db(os.path.join(tempfile.mkdtemp(), \"finally.db\"))") && (cd finally/frontend && npm install --ignore-scripts) && (cd finally/frontend && npm run build)'
+    qa_verify_command: 'test -f finally/backend/app/db/connection.py && test -f finally/backend/app/db/schema.sql && test -f finally/backend/app/db/seed.py && test -f finally/backend/tests/test_schema.py && test -f finally/frontend/next-env.d.ts && test -f finally/Dockerfile && test -f finally/docker-compose.yml && test -f finally/.env.example && test -f finally/scripts/start_mac.sh && test -f finally/scripts/stop_mac.sh && (cd finally/backend && uv run python -c "import os, tempfile; from app.db.connection import init_db; init_db(os.path.join(tempfile.mkdtemp(), \"finally.db\"))") && (cd finally/backend && uv run pytest tests/test_schema.py -q) && (cd finally/frontend && npm install --ignore-scripts) && (cd finally/frontend && npm run build)'
     depends_on: [project-foundation]
+    file_dependencies:
+      finally/backend/tests/test_schema.py: [finally/backend/app/db/connection.py, finally/backend/app/db/schema.sql, finally/backend/app/db/seed.py]
   - id: core-market-infrastructure
     title: "Core Market Infrastructure"
     spec_focus: "Core Market Infrastructure"
@@ -241,6 +246,7 @@ delivery_phases:
     title: "Database & Portfolio Engine"
     spec_focus: "Database & Portfolio Engine"
     required_files:
+      - finally/backend/app/db/__init__.py
       - finally/backend/app/portfolio/__init__.py
       - finally/backend/app/portfolio/repository.py
       - finally/backend/app/portfolio/engine.py
@@ -249,11 +255,11 @@ delivery_phases:
       - finally/backend/app/api/routes_portfolio.py
       - finally/backend/tests/test_portfolio.py
       - finally/backend/tests/test_portfolio_api.py
-      - finally/backend/tests/test_schema.py
-    qa_verify_command: 'test -f finally/backend/app/portfolio/__init__.py && test -f finally/backend/app/portfolio/repository.py && test -f finally/backend/app/portfolio/engine.py && test -f finally/backend/app/portfolio/snapshots.py && test -f finally/backend/app/api/schemas.py && test -f finally/backend/app/api/routes_portfolio.py && test -f finally/backend/tests/test_portfolio.py && test -f finally/backend/tests/test_portfolio_api.py && test -f finally/backend/tests/test_schema.py && (cd finally/backend && uv run pytest tests/test_schema.py tests/test_portfolio.py tests/test_portfolio_api.py -q)'
-    depends_on: [core-market-infrastructure]
+      - finally/db/.gitkeep
+    qa_verify_command: 'test -f finally/db/.gitkeep && test -f finally/backend/app/db/__init__.py && test -f finally/backend/app/db/connection.py && test -f finally/backend/app/portfolio/__init__.py && test -f finally/backend/app/portfolio/repository.py && test -f finally/backend/app/portfolio/engine.py && test -f finally/backend/app/portfolio/snapshots.py && test -f finally/backend/app/api/schemas.py && test -f finally/backend/app/api/routes_portfolio.py && test -f finally/backend/tests/test_portfolio.py && test -f finally/backend/tests/test_portfolio_api.py && (cd finally/backend && uv run pytest tests/test_portfolio.py tests/test_portfolio_api.py -q)'
+    depends_on: [core-market-infrastructure, project-foundation-support]
     file_dependencies:
-      finally/backend/tests/test_schema.py: [finally/backend/app/db/connection.py, finally/backend/app/db/schema.sql, finally/backend/app/db/seed.py]
+      finally/backend/app/portfolio/repository.py: [finally/backend/app/db/connection.py, finally/backend/app/db/__init__.py]
   - id: watchlist-market-ui
     title: "Watchlist & Market UI"
     spec_focus: "Watchlist & Market UI"
@@ -330,8 +336,9 @@ delivery_phases:
       - finally/backend/tests/test_api.py
       - finally/test/e2e.spec.ts
       - finally/test/specs/dashboard.spec.ts
-    qa_verify_command: 'test -f finally/planning/PLAN.md && test -f finally/test/playwright.config.ts && test -f finally/test/docker-compose.test.yml && test -f finally/test/pages/dashboard.page.ts && test -f finally/test/fixtures/base.ts && test -f finally/test/api/helpers.ts && test -f finally/backend/tests/test_api.py && test -f finally/test/e2e.spec.ts && test -f finally/test/specs/dashboard.spec.ts && (cd finally/backend && uv run pytest -q) && (cd finally/test && npm install --ignore-scripts && npx playwright test --project=chromium)'
+    qa_verify_command: 'test -f finally/planning/PLAN.md && test -f finally/test/playwright.config.ts && test -f finally/test/docker-compose.test.yml && test -f finally/test/pages/dashboard.page.ts && test -f finally/test/fixtures/base.ts && test -f finally/test/api/helpers.ts && test -f finally/backend/tests/test_api.py && test -f finally/test/e2e.spec.ts && test -f finally/test/specs/dashboard.spec.ts && (cd finally/backend && LLM_MOCK=true uv run pytest -q) && (cd finally/test && npm install --ignore-scripts && npx playwright test --project=chromium)'
     depends_on: [application-polish]
+```
 
 ## Requirements
 
@@ -339,13 +346,13 @@ delivery_phases:
 FastAPI `uv` project with `create_app(...) -> FastAPI` in `finally/backend/app/main.py` and `GET /api/health` returning `{"status": "ok"}`. Next.js static export (`output: 'export'`) in `finally/frontend/`. `GET /` serves `finally/frontend/out/index.html` and returns 503 with a diagnostic body if the export is missing, never a placeholder. Phase-gating: `finally/backend/app/main.py` imports no DB or market module in this phase, so the phase-1 import check passes without later-phase files. `uv sync` in this phase generates `finally/backend/uv.lock` as a tool output; the lockfile is owned by `core-market-infrastructure`, and the Dockerfile does not depend on it.
 
 ### project-foundation-support
-SQLite connection and lazy-init helper `init_db` in `finally/backend/app/db/connection.py` (importable as a namespace subpackage, like `app`), SQLite schema in `finally/backend/app/db/schema.sql` and lazy seed in `finally/backend/app/db/seed.py` (user `default` with cash `10000.0`, ten watchlist tickers). Two-stage `finally/Dockerfile`, `finally/docker-compose.yml`, `finally/.env.example`, macOS start and stop scripts, and `finally/db/.gitkeep`.
+SQLite connection and lazy-init helper `init_db` in `finally/backend/app/db/connection.py` (importable as a namespace subpackage, like `app`), SQLite schema in `finally/backend/app/db/schema.sql` and lazy seed in `finally/backend/app/db/seed.py` (user `default` with cash `10000.0`, ten watchlist tickers). Two-stage `finally/Dockerfile`, `finally/docker-compose.yml`, `finally/.env.example`, and macOS start and stop scripts.
 
 ### core-market-infrastructure
 `MarketDataProvider` in `finally/backend/app/market/base.py`; GBM simulator; Massive REST client; shared `PriceCache`; background poller; `GET /api/stream/prices` SSE emitting named `event: price` frames and unnamed `data:` frames.
 
 ### database-portfolio-engine
-Repository CRUD for all six tables. Market-order trade engine with zero fees, weighted average cost, and no short selling; invalid trades return 4xx and leave state unchanged. Snapshots every 30s and after each trade. Routes `GET /api/portfolio`, `POST /api/portfolio/trade`, `GET /api/portfolio/history`.
+`finally/backend/app/db/__init__.py` is the package marker for `finally/backend/app/db/`. `finally/db/.gitkeep` (the host-side volume placeholder) is owned by this phase, keeping `project-foundation-support` within the 10-file phase limit. Repository CRUD for all six tables. Market-order trade engine with zero fees, weighted average cost, and no short selling; invalid trades return 4xx and leave state unchanged. Snapshots every 30s and after each trade. Routes `GET /api/portfolio`, `POST /api/portfolio/trade`, `GET /api/portfolio/history`.
 
 ### watchlist-market-ui
 Routes `GET /api/watchlist`, `POST /api/watchlist`, `DELETE /api/watchlist/{ticker}`, with duplicate adds handled without duplicate rows. Frontend `Header`, `Sidebar`, `MarketOverview`, `Watchlist`, `PriceChart`, plus the watchlist page object and spec.
@@ -377,7 +384,7 @@ Frontend, under `finally/frontend/`: `finally/frontend/components/ChatAssistant.
 ## Integration and testing
 
 Full-suite verification command:
-`(cd finally/backend && uv run pytest -q) && (cd finally/test && npm install --ignore-scripts && npx playwright test --project=chromium)`
+`(cd finally/backend && LLM_MOCK=true uv run pytest -q) && (cd finally/test && npm install --ignore-scripts && npx playwright test --project=chromium)`
 
 `--list` is never acceptable as verification. Backend tests run with `LLM_MOCK=true` wherever LLM behaviour is exercised. The frontend build `(cd finally/frontend && npm run build)` is a gate in every phase that delivers frontend files.
 
@@ -389,11 +396,10 @@ Full-suite verification command:
 
 The application ships as a single container built by `finally/Dockerfile`, a two-stage build that keeps Node tooling out of the runtime image.
 
-- **Stage 1 (frontend builder): `node:20-slim`.** Copies `finally/frontend/package.json` and the lockfile, runs `npm install --ignore-scripts`, copies the frontend source (`finally/frontend/app`, `finally/frontend/components`, `finally/frontend/next.config.js`, `finally/frontend/tsconfig.json`, `finally/frontend/next-env.d.ts`), and runs `npm run build`. The build writes the static export to `finally/frontend/out/`, which is the only artifact handed to Stage 2.
+- **Stage 1 (frontend builder): `node:20-slim`.** Copies `finally/frontend/package.json`, runs `npm install --ignore-scripts`, copies the frontend source (`finally/frontend/app`, `finally/frontend/components`, `finally/frontend/next.config.js`, `finally/frontend/tsconfig.json`, `finally/frontend/next-env.d.ts`), and runs `npm run build`. The build writes the static export to `finally/frontend/out/`, which is the only artifact handed to Stage 2.
 - **Stage 2 (runtime): `python:3.12-slim`.** Installs the backend with `uv` from `finally/backend/pyproject.toml`, copies `finally/backend/app/` into the image, and copies `finally/frontend/out/` from Stage 1 into the path that `FRONTEND_OUT_DIR` resolves to. The runtime image contains no Node toolchain and no `node_modules`.
 - **Exposed port:** `EXPOSE 8010`. The application listens on 8010 inside the container and the host mapping is `-p 8010:8010`.
 - Final server command: the runtime stage ends with CMD uvicorn app.main:app --host 0.0.0.0 --port 8010, which is the verbatim SPEC launch command.
-- Definitive Docker contract (required, not narrative): base images are node:20-slim for the frontend builder stage and python:3.12-slim for the runtime stage. Multi-stage build steps are, in order, Stage 1 installs npm dependencies and runs npm run build to write the static export, then Stage 2 installs uv, runs uv sync, copies the backend app and the static export, and sets FRONTEND_OUT_DIR. Exposed port is 8010 (EXPOSE 8010). The CMD directive is uvicorn app.main:app --host 0.0.0.0 --port 8010, identical to the verbatim SPEC launch command.
 - Mandatory Docker acceptance, stated as requirements: base images node:20-slim (frontend builder) and python:3.12-slim (runtime); multi-stage steps are npm install --ignore-scripts plus npm run build in Stage 1, then uv sync and copy of the backend app and static export in Stage 2; EXPOSE 8010; final server CMD is the verbatim SPEC launch command uvicorn app.main:app --host 0.0.0.0 --port 8010.
 - **Persistence:** SQLite lives under `/app/db`, mapped to the named volume `finally-data` (`-v finally-data:/app/db`). The host-side placeholder directory `finally/db/` holds `finally/db/.gitkeep` so the path exists in the repository. Deleting the volume resets the database; the lazy `init_db` call recreates the schema and seeds the default user and ten tickers on the next start.
 - **Environment:** configuration comes from the env file passed via `--env-file` (template `finally/.env.example`, copied by the operator to a local uncommitted env file). Recognised variables are `MASSIVE_API_KEY`, `OPENROUTER_API_KEY`, `LLM_MOCK`, and `FRONTEND_OUT_DIR`. An empty `MASSIVE_API_KEY` selects the GBM simulator.
