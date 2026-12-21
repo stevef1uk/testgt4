@@ -41,13 +41,6 @@
     },
     {
       "stack": "python",
-      "rule": "QA lesson: {\"summary\":\"Stage 1 — Spec compliance failed: the required page entry point is only a static skeleton, not the interactive d...",
-      "source": "qa_rework",
-      "hits": 1,
-      "updated_at": "2026-12-21T13:26:14Z"
-    },
-    {
-      "stack": "python",
       "rule": "QA lesson: {\"summary\":\"Stage 1 passed: the required verification completed, with 14 health tests passing and the frontend build succeeding",
       "source": "qa_rework",
       "hits": 1,
@@ -59,6 +52,13 @@
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-12-21T13:35:43Z"
+    },
+    {
+      "stack": "python",
+      "rule": "QA lesson: {\"summary\":\"Stage 1: the required frontend page lacks interactive controls, so the screen validation fails",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-12-21T13:40:05Z"
     }
   ]
 }

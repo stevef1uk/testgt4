@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 type ConnectionStatus = "connecting" | "connected" | "error";
 
@@ -11,33 +11,27 @@ interface HealthResponse {
 export default function Home() {
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
 
-  useEffect(() => {
-    let cancelled = false;
-
-    async function checkHealth(): Promise<void> {
-      try {
-        const response = await fetch("/api/health", {
-          headers: { Accept: "application/json" },
-          cache: "no-store",
-        });
-        if (cancelled) return;
-        if (!response.ok) {
-          setStatus("error");
-          return;
-        }
-        const payload = (await response.json()) as HealthResponse;
-        if (cancelled) return;
-        setStatus(payload.status === "ok" ? "connected" : "error");
-      } catch {
-        if (!cancelled) setStatus("error");
+  const checkHealth = useCallback(async (): Promise<void> => {
+    setStatus("connecting");
+    try {
+      const response = await fetch("/api/health", {
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        setStatus("error");
+        return;
       }
+      const payload = (await response.json()) as HealthResponse;
+      setStatus(payload.status === "ok" ? "connected" : "error");
+    } catch {
+      setStatus("error");
     }
-
-    checkHealth();
-    return () => {
-      cancelled = true;
-    };
   }, []);
+
+  useEffect(() => {
+    void checkHealth();
+  }, [checkHealth]);
 
   return (
     <main>
@@ -53,6 +47,13 @@ export default function Home() {
         <p>
           <span aria-hidden="true">●</span> Backend connection: {status}
         </p>
+        <button
+          type="button"
+          onClick={() => void checkHealth()}
+          aria-label="Check backend connection"
+        >
+          Check connection
+        </button>
       </section>
     </main>
   );
