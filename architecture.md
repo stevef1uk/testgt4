@@ -236,8 +236,10 @@ delivery_phases:
       - finally/backend/tests/test_market.py
       - finally/backend/uv.lock
       - finally/.env
-    qa_verify_command: 'test -f finally/backend/app/market/__init__.py && test -f finally/backend/app/market/base.py && test -f finally/backend/app/market/simulator.py && test -f finally/backend/app/market/massive_client.py && test -f finally/backend/app/market/cache.py && test -f finally/backend/app/market/stream.py && test -f finally/backend/app/market/poller.py && test -f finally/backend/tests/test_market.py && test -f finally/backend/uv.lock && test -f finally/.env && (cd finally/backend && uv run pytest tests/test_market.py -q)'
+    qa_verify_command: 'test -f finally/backend/app/market/__init__.py && test -f finally/backend/app/market/base.py && test -f finally/backend/app/market/simulator.py && test -f finally/backend/app/market/massive_client.py && test -f finally/backend/app/market/cache.py && test -f finally/backend/app/market/stream.py && test -f finally/backend/app/market/poller.py && test -f finally/backend/tests/test_market.py && test -f finally/backend/uv.lock && test -f finally/.env && grep -q MASSIVE_API_KEY finally/.env && (cd finally/backend && uv run pytest tests/test_market.py -q)'
     depends_on: [project-foundation-support]
+    file_dependencies:
+      finally/.env: [finally/.env.example]
   - id: database-portfolio-engine
     title: "Database & Portfolio Engine"
     spec_focus: "Database & Portfolio Engine"
