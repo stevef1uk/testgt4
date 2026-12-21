@@ -37,23 +37,32 @@ Assertions:
 - test module does not import app.db.connection
 
 ### core-market-infrastructure
-Requirement: MarketDataProvider base; GBM simulator; Massive REST client; shared PriceCache; background poller; GET /api/stream/prices SSE emitting named event: price frames and unnamed data: frames.
+Requirement: MarketDataProvider base; GBM simulator; Massive REST client; shared PriceCache; background poller; select_provider returns SimulatorProvider when MASSIVE_API_KEY is unset or empty and MassiveProvider when non-empty; lifespan creates app.state.price_cache and starts/stops the background market task; GET /api/stream/prices returns 200 text/event-stream with named event: price frames and unnamed data: frames whose JSON carries ticker, price, previous_price, change, change_percent, timestamp, direction.
 Level: unit
 Test file: finally/backend/tests/test_market.py
-Bead ID: pending
+Bead ID: fin-82v (test_market.py companion bead per plan.md; source beads fin-oma (in_progress), fin-e0q, fin-aru, fin-8ez, fin-b08, fin-yxs, fin-wbt, and fin-7s7 (select_provider in market/__init__.py) implement the code under test)
 Phase: core-market-infrastructure
 Scenarios:
 - GBM simulator produces positive prices that move over successive ticks
 - Massive response parsing maps a fixture payload to price updates
 - SimulatorProvider and MassiveProvider satisfy the MarketDataProvider interface
-- PriceCache update, get and all return latest values
-- SSE stream frames use event: price and data: lines
+- PriceCache update, get and all return latest values; previous_price tracks the prior value
+- poller run_market_task writes provider output into PriceCache on each tick
+- poller survives a single failed provider fetch and updates the cache again on the next tick
+- select_provider with MASSIVE_API_KEY unset or empty returns SimulatorProvider
+- select_provider with a non-empty MASSIVE_API_KEY returns MassiveProvider without a network call
+- lifespan: create_app sets app.state.price_cache, starts run_market_task on startup and stops the provider on shutdown
+- GET /api/stream/prices via TestClient returns 200 with content type text/event-stream and at least one event: price frame plus an unnamed data: frame
 Assertions:
 - every simulated price is greater than 0
 - parsed Massive fixture yields the expected ticker and price values
 - isinstance checks against MarketDataProvider pass for both providers
 - PriceCache.get returns the most recent update after repeated writes
-- stream frame text contains "event: price" and a "data:" line with decodable JSON
+- cache value for a ticker changes after one poller tick and remains present after a tick whose fetch raised
+- select_provider returns the expected class for unset, empty and non-empty key
+- app.state.price_cache is a PriceCache after startup; provider stop is called on shutdown
+- stream response status is 200 and content type starts with text/event-stream
+- each data: JSON decodes to an object with keys ticker, price, previous_price, change, change_percent, timestamp, direction
 
 ### database-portfolio-engine
 Requirement: Repository CRUD for six tables; market-order trade engine with zero fees, weighted average cost, no short selling, invalid trades return 4xx and leave state unchanged; snapshots every 30s and after each trade; routes GET /api/portfolio, POST /api/portfolio/trade, GET /api/portfolio/history.
