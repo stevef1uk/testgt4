@@ -93,11 +93,12 @@ Execution order: open beads first (unresolved debt), then closed beads whose fil
 ### fin-yxs: finally/backend/app/market/stream.py
 - Scope: SSE generator `def price_event_stream(cache) -> AsyncIterator[str]` backing `GET /api/stream/prices`. Emits named `event: price` frames and unnamed `data:` frames.
 - Architecture: Module / bead ownership table row for `finally/backend/app/market/stream.py`; Requirements `core-market-infrastructure`.
-- Interfaces: `async def price_event_stream(cache: PriceCache) -> AsyncIterator[str]` yielding SSE-formatted strings.
+- Interfaces: `def price_event_stream(cache) -> AsyncIterator[str]` (verbatim from architecture.md) yielding SSE-formatted strings.
 - Depends on: `finally/backend/app/market/cache.py` (`PriceCache`).
 - Consumed by: `finally/backend/app/main.py` (route registration for `GET /api/stream/prices`), `finally/backend/tests/test_market.py`.
 - Acceptance:
-  - Each frame includes `event: price` and a `data:` line carrying JSON prices.
+  - Named frames: each price update is emitted as `event: price` followed by a `data:` line carrying JSON prices.
+  - Unnamed frames: each price update also emits an unnamed `data:` frame (no `event:` line) carrying the same JSON prices, as architecture.md requires.
   - Frames are produced from `PriceCache` contents, not from a provider directly.
   - No routing or FastAPI decorators in this file.
 - Verify: `cd finally/backend && uv run python -c "import app.market.stream"`
@@ -113,7 +114,7 @@ Execution order: open beads first (unresolved debt), then closed beads whose fil
   - Massive test feeds a recorded payload and asserts the parsed `{ticker: price}` mapping.
   - Conformance test asserts both providers are `MarketDataProvider` subclasses implementing all four methods.
   - Cache test asserts `update`/`get`/`all` behaviour, including `None` for an unknown ticker.
-  - SSE test asserts a frame contains `event: price` and a `data:` line.
+  - SSE test asserts both named `event: price` frames and unnamed `data:` frames are produced, each carrying a JSON payload of the PriceCache contents.
   - No trivial always-pass tests (`assert True`, bodies that only import).
 - Verify: `cd finally/backend && uv run pytest tests/test_market.py -q`
 
