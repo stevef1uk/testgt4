@@ -20,7 +20,7 @@ delivery_phases:
       - finally/frontend/app/layout.tsx
       - finally/frontend/app/page.tsx
       - finally/frontend/app/globals.css
-    qa_verify_command: 'test -f finally/backend/app/main.py && test -f finally/backend/app/api/__init__.py && test -f finally/backend/tests/test_health.py && (cd finally/backend && uv sync && uv run python -c "import app.main") && (cd finally/backend && uv run pytest tests/test_health.py -q) && (cd finally/frontend && npm install --ignore-scripts) && (cd finally/frontend && npm run build) && test -f finally/frontend/out/index.html'
+    qa_verify_command: 'test -f finally/backend/pyproject.toml && test -f finally/backend/app/main.py && test -f finally/backend/app/api/__init__.py && test -f finally/backend/tests/test_health.py && test -f finally/frontend/package.json && test -f finally/frontend/tsconfig.json && test -f finally/frontend/next.config.js && test -f finally/frontend/app/layout.tsx && test -f finally/frontend/app/page.tsx && test -f finally/frontend/app/globals.css && (cd finally/backend && uv sync && uv run python -c "import app.main") && (cd finally/backend && uv run pytest tests/test_health.py -q) && (cd finally/frontend && npm install --ignore-scripts) && (cd finally/frontend && npm run build) && test -f finally/frontend/out/index.html'
     depends_on: []
   - id: project-foundation-support
     title: Project Foundation Support
@@ -36,7 +36,7 @@ delivery_phases:
       - finally/scripts/start_mac.sh
       - finally/scripts/stop_mac.sh
       - finally/db/.gitkeep
-    qa_verify_command: 'test -f finally/backend/app/db/schema.sql && test -f finally/backend/app/db/seed.py && (cd finally/frontend && npm install --ignore-scripts) && test -f finally/frontend/package-lock.json && (cd finally/frontend && npm run build) && test -f finally/frontend/out/index.html && test -f finally/frontend/next-env.d.ts && (cd finally/backend && uv run pytest tests/test_schema.py -q) && test -f finally/Dockerfile'
+    qa_verify_command: 'test -f finally/backend/app/db/schema.sql && test -f finally/backend/app/db/seed.py && test -f finally/backend/tests/test_schema.py && test -f finally/frontend/next-env.d.ts && test -f finally/Dockerfile && test -f finally/docker-compose.yml && test -f finally/.env.example && test -f finally/scripts/start_mac.sh && test -f finally/scripts/stop_mac.sh && test -f finally/db/.gitkeep && (cd finally/frontend && npm install --ignore-scripts) && test -f finally/frontend/package-lock.json && (cd finally/frontend && npm run build) && test -f finally/frontend/out/index.html && (cd finally/backend && uv run pytest tests/test_schema.py -q)'
     depends_on: [project-foundation]
   - id: core-market-infrastructure
     title: Core Market Infrastructure
@@ -51,7 +51,7 @@ delivery_phases:
       - finally/backend/app/market/poller.py
       - finally/backend/tests/test_market.py
       - finally/backend/uv.lock
-    qa_verify_command: 'test -f finally/backend/app/market/base.py && test -f finally/backend/app/market/simulator.py && test -f finally/backend/app/market/massive_client.py && test -f finally/backend/app/market/cache.py && test -f finally/backend/app/market/stream.py && test -f finally/backend/app/market/poller.py && test -f finally/backend/uv.lock && (cd finally/backend && uv run pytest tests/test_market.py -q)'
+    qa_verify_command: 'test -f finally/backend/app/market/__init__.py && test -f finally/backend/app/market/base.py && test -f finally/backend/app/market/simulator.py && test -f finally/backend/app/market/massive_client.py && test -f finally/backend/app/market/cache.py && test -f finally/backend/app/market/stream.py && test -f finally/backend/app/market/poller.py && test -f finally/backend/tests/test_market.py && test -f finally/backend/uv.lock && (cd finally/backend && uv run pytest tests/test_market.py -q)'
     depends_on: [project-foundation-support]
   - id: database-portfolio-engine
     title: Database & Portfolio Engine
@@ -67,7 +67,7 @@ delivery_phases:
       - finally/backend/app/api/routes_portfolio.py
       - finally/backend/tests/test_portfolio.py
       - finally/backend/tests/test_portfolio_api.py
-    qa_verify_command: 'test -f finally/backend/app/db/connection.py && test -f finally/backend/app/portfolio/repository.py && test -f finally/backend/app/portfolio/engine.py && test -f finally/backend/app/portfolio/snapshots.py && test -f finally/backend/app/api/schemas.py && test -f finally/backend/app/api/routes_portfolio.py && (cd finally/backend && uv run pytest tests/test_portfolio.py tests/test_portfolio_api.py -q)'
+    qa_verify_command: 'test -f finally/backend/app/db/__init__.py && test -f finally/backend/app/db/connection.py && test -f finally/backend/app/portfolio/__init__.py && test -f finally/backend/app/portfolio/repository.py && test -f finally/backend/app/portfolio/engine.py && test -f finally/backend/app/portfolio/snapshots.py && test -f finally/backend/app/api/schemas.py && test -f finally/backend/app/api/routes_portfolio.py && test -f finally/backend/tests/test_portfolio.py && test -f finally/backend/tests/test_portfolio_api.py && (cd finally/backend && uv run pytest tests/test_portfolio.py tests/test_portfolio_api.py -q)'
     depends_on: [core-market-infrastructure]
   - id: watchlist-market-ui
     title: Watchlist & Market UI
@@ -83,7 +83,7 @@ delivery_phases:
       - finally/test/pages/watchlist.page.ts
       - finally/test/specs/watchlist.spec.ts
       - finally/test/package.json
-    qa_verify_command: 'test -f finally/backend/app/api/routes_watchlist.py && test -f finally/test/package.json && test -f finally/frontend/components/Header.tsx && test -f finally/frontend/components/Sidebar.tsx && test -f finally/frontend/components/MarketOverview.tsx && test -f finally/frontend/components/Watchlist.tsx && test -f finally/frontend/components/PriceChart.tsx && (cd finally/backend && uv run pytest tests/test_watchlist_api.py -q) && (cd finally/frontend && npm run build)'
+    qa_verify_command: 'test -f finally/backend/app/api/routes_watchlist.py && test -f finally/backend/tests/test_watchlist_api.py && test -f finally/frontend/components/Header.tsx && test -f finally/frontend/components/Sidebar.tsx && test -f finally/frontend/components/MarketOverview.tsx && test -f finally/frontend/components/Watchlist.tsx && test -f finally/frontend/components/PriceChart.tsx && test -f finally/test/pages/watchlist.page.ts && test -f finally/test/specs/watchlist.spec.ts && test -f finally/test/package.json && (cd finally/backend && uv run pytest tests/test_watchlist_api.py -q) && (cd finally/frontend && npm run build)'
     depends_on: [database-portfolio-engine]
   - id: portfolio-visualisation-trading
     title: Portfolio Visualisation & Trading
@@ -99,7 +99,7 @@ delivery_phases:
       - finally/test/pages/portfolio.page.ts
       - finally/test/specs/trading.spec.ts
       - finally/test/specs/portfolio.spec.ts
-    qa_verify_command: 'test -f finally/frontend/components/PortfolioSummary.tsx && test -f finally/frontend/components/TradingPanel.tsx && test -f finally/frontend/components/PositionsTable.tsx && test -f finally/frontend/components/PnlChart.tsx && test -f finally/frontend/components/PortfolioHeatmap.tsx && test -f finally/backend/tests/test_trading_flow.py && (cd finally/backend && uv run pytest tests/test_portfolio_api.py tests/test_trading_flow.py -q) && (cd finally/frontend && npm run build)'
+    qa_verify_command: 'test -f finally/frontend/components/PortfolioSummary.tsx && test -f finally/frontend/components/TradingPanel.tsx && test -f finally/frontend/components/PositionsTable.tsx && test -f finally/frontend/components/PnlChart.tsx && test -f finally/frontend/components/PortfolioHeatmap.tsx && test -f finally/backend/tests/test_trading_flow.py && test -f finally/test/pages/trade.page.ts && test -f finally/test/pages/portfolio.page.ts && test -f finally/test/specs/trading.spec.ts && test -f finally/test/specs/portfolio.spec.ts && (cd finally/backend && uv run pytest tests/test_portfolio_api.py tests/test_trading_flow.py -q) && (cd finally/frontend && npm run build)'
     depends_on: [database-portfolio-engine, watchlist-market-ui]
   - id: ai-trading-assistant
     title: AI Trading Assistant
@@ -115,7 +115,7 @@ delivery_phases:
       - finally/frontend/components/ChatAssistant.tsx
       - finally/frontend/components/ChatAssistant.test.tsx
       - finally/test/pages/chat.page.ts
-    qa_verify_command: 'test -f finally/backend/app/llm/client.py && test -f finally/backend/app/llm/prompts.py && test -f finally/backend/app/llm/parser.py && test -f finally/backend/app/llm/chat_service.py && test -f finally/backend/app/api/routes_chat.py && test -f finally/frontend/components/ChatAssistant.tsx && test -f finally/frontend/components/ChatAssistant.test.tsx && (cd finally/backend && LLM_MOCK=true uv run pytest tests/test_llm.py -q) && (cd finally/frontend && npm run build)'
+    qa_verify_command: 'test -f finally/backend/app/llm/__init__.py && test -f finally/backend/app/llm/client.py && test -f finally/backend/app/llm/prompts.py && test -f finally/backend/app/llm/parser.py && test -f finally/backend/app/llm/chat_service.py && test -f finally/backend/app/api/routes_chat.py && test -f finally/backend/tests/test_llm.py && test -f finally/frontend/components/ChatAssistant.tsx && test -f finally/frontend/components/ChatAssistant.test.tsx && test -f finally/test/pages/chat.page.ts && (cd finally/backend && LLM_MOCK=true uv run pytest tests/test_llm.py -q) && (cd finally/frontend && npm run build)'
     depends_on: [portfolio-visualisation-trading]
   - id: application-polish
     title: Application Polish
@@ -130,7 +130,7 @@ delivery_phases:
       - finally/test/specs/sse.spec.ts
       - finally/test/specs/navigation.spec.ts
       - finally/test/specs/mvp.spec.ts
-    qa_verify_command: 'test -f finally/scripts/start_windows.ps1 && test -f finally/scripts/stop_windows.ps1 && test -f finally/.gitignore && test -f finally/frontend/app/polish.css && (for c in Header Watchlist MarketOverview PriceChart PortfolioSummary PositionsTable TradingPanel ChatAssistant; do grep -q "<$c" finally/frontend/app/page.tsx || exit 1; done) && (cd finally/frontend && npm run build)'
+    qa_verify_command: 'test -f finally/frontend/app/polish.css && test -f finally/.gitignore && test -f finally/frontend/app/page.tsx && test -f finally/scripts/start_windows.ps1 && test -f finally/scripts/stop_windows.ps1 && test -f finally/test/specs/chat.spec.ts && test -f finally/test/specs/sse.spec.ts && test -f finally/test/specs/navigation.spec.ts && test -f finally/test/specs/mvp.spec.ts && (for c in Header Watchlist MarketOverview PriceChart PortfolioSummary PositionsTable TradingPanel ChatAssistant; do grep -q "<$c" finally/frontend/app/page.tsx || exit 1; done) && (cd finally/frontend && npm run build)'
     depends_on: [ai-trading-assistant]
   - id: testing-release
     title: Testing & Release
@@ -145,7 +145,7 @@ delivery_phases:
       - finally/backend/tests/test_api.py
       - finally/test/e2e.spec.ts
       - finally/test/specs/dashboard.spec.ts
-    qa_verify_command: 'test -f finally/planning/PLAN.md && test -f finally/Dockerfile && (cd finally/backend && uv run pytest -q) && (cd finally/test && npm install --ignore-scripts && npx playwright test --project=chromium)'
+    qa_verify_command: 'test -f finally/planning/PLAN.md && test -f finally/test/playwright.config.ts && test -f finally/test/docker-compose.test.yml && test -f finally/test/pages/dashboard.page.ts && test -f finally/test/fixtures/base.ts && test -f finally/test/api/helpers.ts && test -f finally/backend/tests/test_api.py && test -f finally/test/e2e.spec.ts && test -f finally/test/specs/dashboard.spec.ts && test -f finally/Dockerfile && (cd finally/backend && uv run pytest -q) && (cd finally/test && npm install --ignore-scripts && npx playwright test --project=chromium)'
     depends_on: [application-polish]
 ```
 
@@ -611,9 +611,8 @@ The `db/` directory in the project root maps to `/app/db` in the container. The 
 
 **`scripts/start_mac.sh`** (macOS/Linux):
 - Preserves any pre-existing environment variables exported in the caller's shell (including `OPENROUTER_API_KEY`, `LLM_MOCK`, `MASSIVE_API_KEY`) so that `.env` never overrides real API keys with placeholder defaults.
-- Ensures the frontend static export `frontend/out/index.html` is built automatically via `(cd frontend && npm run build)` if missing before launching uvicorn.
-- Runs uvicorn on port 8010 using the backend virtual environment or system Python.
-- Prints the URL to access the app and optionally opens the browser.
+- Ensures `frontend/out/index.html` is built via `(cd frontend && npm run build)` if missing, builds the Docker image if needed, and launches the Docker container (`docker run -v finally-data:/app/db -p 8010:8010 --env-file .env finally`, forwarding any caller-overridden environment variables via `-e`).
+- Prints the URL to access the app (`http://localhost:8010`) and optionally opens the browser.
 
 **`scripts/stop_mac.sh`** (macOS/Linux):
 - Stops and removes the running container
@@ -691,7 +690,7 @@ test/
 │   ├── portfolio.page.ts        # Page Object: portfolio views
 │   └── chat.page.ts             # Page Object: AI chat panel
 ├── api/
-│   └── helpers.ts               # API test helpers (reset DB, seed data)
+│   └── helpers.ts               # API test helpers (portfolio, watchlist, and seed state helpers)
 └── specs/
     ├── dashboard.spec.ts        # Dashboard load, layout, connection status
     ├── watchlist.spec.ts        # Watchlist CRUD, live price updates
@@ -811,7 +810,7 @@ Every scenario must use `page.getByRole()`, `page.getByText()`, or `page.getByTe
 ### Test Data Management
 
 - `LLM_MOCK=true` is set in `docker-compose.test.yml` for all Playwright tests
-- Database is reset before each test file via API call to `/api/health` or a dedicated test-reset endpoint
+- Database is reset before each test file by recreating the test container / database volume (`docker compose -f test/docker-compose.test.yml down -v && docker compose -f test/docker-compose.test.yml up -d`), so no reset route outside Section 8 is required
 - No test depends on state from a previous test (tests are isolated)
 - Seed data is consistent: 10 default tickers, $10,000 cash
 
@@ -1135,7 +1134,7 @@ Validate the complete application and prepare it for release.
 - Mock LLM integration tests (`LLM_MOCK=true`)
 - SSE streaming tests with reconnection
 - Full happy-path smoke test (`mvp.spec.ts`)
-- Trading workflow tests (buy, sell, insufficient cash, sell short)
+- Trading workflow tests (buy, sell, insufficient cash, sell more than owned (rejected))
 
 ### Release
 
