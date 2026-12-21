@@ -2,7 +2,7 @@
 
 Active phase: project-foundation-support. This plan covers only the 10 paths in required_files for this phase. Later phases get their own beads and sections.
 
-Order: unresolved work first (fin-8ho is in progress; fin-oip, fin-my5, fin-xsz, fin-eg2 and fin-916 are open), then closed beads whose files are already on disk.
+Order: unresolved work first (fin-8ho is in progress; fin-oip, fin-my5, fin-xsz, fin-eg2 and fin-916 are open), then closed beads whose files are already on disk (fin-u17, fin-1uy, fin-0fd, fin-p2g).
 
 ## Phase verification (full gate)
 
@@ -65,11 +65,12 @@ Per-bead verify lines below are narrower checks for the individual bead; they do
 - Verify: test -f finally/.env.example
 
 ### fin-916: finally/Dockerfile
-- Scope: two-stage container image: stage 1 builds the Next.js static export from finally/frontend/, stage 2 installs the backend from finally/backend/pyproject.toml and finally/backend/uv.lock and copies finally/backend/app/.
+- Scope: two-stage container image. Stage 1 builds the Next.js static export from finally/frontend/. Stage 2 installs the backend from finally/backend/pyproject.toml and finally/backend/uv.lock and copies finally/backend/app/.
 - Architecture: finally/Dockerfile (see architecture.md Docker & Deployment section).
 - Interfaces: container build only; ENTRYPOINT runs uvicorn app.main:app on port 8010.
-- Depends on: finally/backend/pyproject.toml, finally/backend/uv.lock, finally/frontend/package.json
+- Depends on: finally/backend/pyproject.toml, finally/backend/app/main.py, finally/frontend/package.json
 - Consumed by: finally/docker-compose.yml
+- Note: finally/backend/uv.lock is a `uv sync` tool output from project-foundation and is a required file of core-market-infrastructure. It is a COPY input in stage 2 but is not a dependency edge for this phase, so it is not listed under Depends on.
 - Acceptance: stage 1 copies `finally/frontend/` and runs `npm install --ignore-scripts && npm run build`; the export lands at /build/finally/frontend/out.
 - Acceptance: stage 2 copies `finally/backend/pyproject.toml`, `finally/backend/uv.lock` and `finally/backend/app`, runs `uv sync --no-dev`, and copies the export to /app/frontend/out.
 - Acceptance: image builds from the repository root with no manual steps.
