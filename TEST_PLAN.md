@@ -33,6 +33,40 @@ Assertions:
 - `response.status_code == 503` when `index.html` is absent, and body is a non-empty diagnostic string.
 - `response.status_code == 200` and body contains the exported HTML when present.
 
+
+### project-foundation
+Requirement: `finally/frontend/next.config.js` sets `output: 'export'` so `npm run build` emits the static export at `finally/frontend/out/index.html`, and that exported page shows the planned `FinAlly` heading, `$10,000` virtual cash, and the connection status indicator (SPEC.md item 1 "Real Dashboard on First Load"; docs/TECH_STACK.md §3 Static Serving Contract; docs/specs/delivery-phases.md Phase 1 exit criteria).
+Level: integration
+Test file: finally/backend/tests/test_health.py
+Bead ID: fin-lbx
+Phase: project-foundation
+Scenarios:
+- `next.config.js` declares `output: 'export'` (and does not set `distDir`), so the production build writes `finally/frontend/out/index.html`.
+- After `npm run build`, `finally/frontend/out/index.html` exists and is non-empty real HTML — not a hardcoded placeholder page.
+- The exported HTML contains the `FinAlly` heading text, the `$10,000` seeded cash figure, and a connection status indicator marker (`connection-status`).
+- `GET /` served with `FRONTEND_OUT_DIR` pointed at the built `out/` returns that same HTML and contains the same three markers.
+Assertions:
+- `finally/frontend/out/index.html` exists with size > 0 and contains an HTML document (`<html` / `<!DOCTYPE`).
+- Decoded HTML contains `FinAlly`, `$10,000`, and a connection-status indicator marker; it does not contain placeholder/"coming soon"/"lorem ipsum" stub text.
+- `GET /` response body contains those same `FinAlly`, `$10,000`, and connection-status markers.
+- Every check is a real content assertion (no `assert True`, no import-only or file-exists-only checks).
+
+
+### project-foundation
+Requirement: The app is single-user with no authentication and no CORS layer — canonical routes and `GET /` must succeed without credentials and responses must not emit CORS allow-origin headers (architecture.md Constraints: "market orders only; no auth; no CORS (same-origin)"; docs/specs/frontend-ui.md §3).
+Level: integration
+Test file: finally/backend/tests/test_health.py
+Bead ID: fin-lbx
+Phase: project-foundation
+Scenarios:
+- `GET /api/health` succeeds with no `Authorization` header and no cookie (no 401/403 branch).
+- `GET /` succeeds (200 with export, or 503 diagnostic when missing) with no credentials — never 401/403.
+- `create_app()` registers no `CORSMiddleware`, and responses from `/api/health`, `/` and a canonical `/api/*` probe carry no `Access-Control-Allow-Origin` header, even when the request sends an `Origin` header.
+Assertions:
+- Status codes for `/api/health` (200) and `/` (200 or 503, never 401/403) without any auth headers.
+- `"access-control-allow-origin" not in {k.lower() for k in response.headers}` for `/api/health`, `/` and the probe route.
+- `create_app().user_middleware` contains no CORS middleware entry.
+
 ### project-foundation-support
 
 Requirement: `finally/backend/app/db/schema.sql` defines six tables (`users_profile`, `watchlist`, `positions`, `trades`, `portfolio_snapshots`, `chat_messages`) each with `user_id` default `"default"` where applicable; `seed.py` seeds user `default` with cash `10000.0` and the ten watchlist tickers.
