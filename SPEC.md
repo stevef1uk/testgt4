@@ -100,9 +100,10 @@ delivery_phases:
       - finally/backend/app/market/cache.py
       - finally/backend/app/market/stream.py
       - finally/backend/app/market/poller.py
+      - finally/backend/app/api/routes_stream.py
       - finally/backend/tests/test_market.py
       - finally/backend/uv.lock
-    qa_verify_command: 'test -f finally/backend/app/market/__init__.py && test -f finally/backend/app/market/base.py && test -f finally/backend/app/market/simulator.py && test -f finally/backend/app/market/massive_client.py && test -f finally/backend/app/market/cache.py && test -f finally/backend/app/market/stream.py && test -f finally/backend/app/market/poller.py && test -f finally/backend/tests/test_market.py && test -f finally/backend/uv.lock && (cd finally/backend && uv run pytest tests/test_market.py -q)'
+    qa_verify_command: 'test -f finally/backend/app/market/__init__.py && test -f finally/backend/app/market/base.py && test -f finally/backend/app/market/simulator.py && test -f finally/backend/app/market/massive_client.py && test -f finally/backend/app/market/cache.py && test -f finally/backend/app/market/stream.py && test -f finally/backend/app/market/poller.py && test -f finally/backend/tests/test_market.py && test -f finally/backend/uv.lock && test -f finally/backend/app/api/routes_stream.py && (cd finally/backend && uv run pytest tests/test_market.py -q)'
     depends_on: [project-foundation-support]
   - id: database-portfolio-engine
     title: Database & Portfolio Engine
