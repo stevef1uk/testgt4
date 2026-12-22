@@ -4,7 +4,54 @@
 
 Execution queue: unresolved work first, ordered by dependency. Each block names one required file from this phase only. Bead IDs come from `bd list --limit=0 --status=open,in_progress` in this session. No beads are created by this plan.
 
+### fin-r9v: finally/test/e2e.spec.ts
+
+- Scope: root smoke test and the golden path from docs/specs/testing-and-e2e.md section 3: load, 10 tickers, buy 5 AAPL, verify position, sell 3 AAPL, verify cash, add PYPL, remove NFLX, chat "What's my portfolio?", verify heatmap.
+- Architecture: architecture.md, E2E root spec (`finally/test/e2e.spec.ts`).
+- Interfaces: Playwright test file importing `test` and `expect` from fixtures/base.ts.
+- Depends on: fin-03k, fin-l9y, fin-q4v, fin-fnl, fin-437 (specs import DashboardPage, fixtures, API helpers, playwright config).
+- Consumed by: phase Verify command.
+- Acceptance:
+  - Fresh load shows `FinAlly` heading and `$10,000` cash.
+  - Default watchlist renders AAPL, GOOGL, MSFT, AMZN, TSLA, NVDA, META, JPM, V, NFLX.
+  - Buy 5 AAPL reduces cash by 5 times the displayed price and shows a position row with qty 5.
+  - Sell 3 AAPL increases cash and leaves qty 2.
+  - Adding PYPL shows it in the watchlist; removing NFLX leaves 10 rows total including PYPL.
+  - Chat reply is non-empty text and never raw `{...}` JSON.
+  - Browser interaction rule: at least one test drives click, type, and submit, then asserts the DOM or API state change.
+  - File must exist on disk at `finally/test/e2e.spec.ts` before Verify passes.
+- Verify: `test -f finally/test/e2e.spec.ts && (cd finally/test && npm install --ignore-scripts && npx playwright test e2e.spec.ts --project=chromium)`
+- Close rule: `fin-r9v` closes only after Verify passes.
+
+### fin-q5r: finally/test/docker-compose.test.yml
+
+- Scope: test harness with `app` (built from `..`, LLM_MOCK=true, healthcheck on `/api/health`) and `playwright` (mounts `..:/app`, BASE_URL `http://app:8010`).
+- Architecture: architecture.md, docker harness.
+- Interfaces: services `app` and `playwright`.
+- Depends on: fin-437 (playwright command runs its config).
+- Consumed by: phase Verify command and docker-based E2E runs.
+- Acceptance:
+  - `app.build.context` is `..` and the real multi-stage Dockerfile is used.
+  - `app` sets `LLM_MOCK=true` and healthchecks `curl -f http://localhost:8010/api/health`.
+  - `playwright` sets `BASE_URL=http://app:8010` and runs `cd /app/test && npm install && npx playwright test --project=chromium`.
+- Verify: `cd finally && docker compose -f test/docker-compose.test.yml config`
+- Close rule: `fin-q5r` closes only after Verify passes.
+
+### fin-5q3: finally/planning/PLAN.md
+
+- Scope: this planning artifact. It exists and is non-empty.
+- Architecture: architecture.md, planning directory.
+- Interfaces: none (document only).
+- Depends on: `<none>`.
+- Consumed by: phase Verify command (existence check).
+- Acceptance:
+  - File exists at `finally/planning/PLAN.md` under the rig worktree.
+  - File is non-empty and contains the Bead map for this phase.
+- Verify: `test -s finally/planning/PLAN.md`
+- Close rule: `fin-5q3` closes only after Verify passes.
+
 ### fin-a45: finally/backend/tests/test_api.py
+
 - Scope: pytest API tests against the FastAPI app with `LLM_MOCK=true`. Covers status codes, response shapes, and error handling for the endpoints in docs/specs/api-contracts.md.
 - Architecture: architecture.md, backend unit tests (`finally/backend/tests/test_api.py`).
 - Interfaces: test functions only; uses the app instance and HTTP client fixtures. No production symbols are defined here.
@@ -24,6 +71,7 @@ Execution queue: unresolved work first, ordered by dependency. Each block names 
 - Close rule: `fin-a45` closes only after Verify passes.
 
 ### fin-q4v: finally/test/pages/dashboard.page.ts
+
 - Scope: Page Object for the main dashboard with semantic locators for every mandatory component. This file has no dependency on the fixture file; the fixture imports it.
 - Architecture: architecture.md, E2E layout (`finally/test/pages/`).
 - Interfaces: class `DashboardPage` with methods for heading, connection status, cash balance, watchlist rows, positions table, trade bar, and chat panel.
@@ -37,6 +85,7 @@ Execution queue: unresolved work first, ordered by dependency. Each block names 
 - Close rule: `fin-q4v` closes only after Verify passes.
 
 ### fin-fnl: finally/test/api/helpers.ts
+
 - Scope: API helper functions used by specs to seed and read state: portfolio, watchlist, and trade calls.
 - Architecture: architecture.md, E2E layout (`finally/test/api/`).
 - Interfaces: exported async helpers that wrap `fetch` against `process.env.BASE_URL` for portfolio, watchlist, and trade calls.
@@ -51,6 +100,7 @@ Execution queue: unresolved work first, ordered by dependency. Each block names 
 - Close rule: `fin-fnl` closes only after Verify passes.
 
 ### fin-l9y: finally/test/fixtures/base.ts
+
 - Scope: Playwright fixtures providing the DashboardPage page object and API helpers to specs.
 - Architecture: architecture.md, E2E layout (`finally/test/fixtures/`).
 - Interfaces: a Playwright `test` export extended with fixtures for DashboardPage and API helpers.
@@ -64,6 +114,7 @@ Execution queue: unresolved work first, ordered by dependency. Each block names 
 - Close rule: `fin-l9y` closes only after Verify passes.
 
 ### fin-437: finally/test/playwright.config.ts
+
 - Scope: Playwright configuration per docs/specs/testing-and-e2e.md section 2.
 - Architecture: architecture.md, E2E config.
 - Interfaces: default export config object.
@@ -78,20 +129,8 @@ Execution queue: unresolved work first, ordered by dependency. Each block names 
 - Verify: `test -f finally/test/playwright.config.ts && grep -q 'port 8010' finally/test/playwright.config.ts`
 - Close rule: `fin-437` closes only after Verify passes.
 
-### fin-q5r: finally/test/docker-compose.test.yml
-- Scope: test harness with `app` (built from `..`, LLM_MOCK=true, healthcheck on `/api/health`) and `playwright` (mounts `..:/app`, BASE_URL `http://app:8010`).
-- Architecture: architecture.md, docker harness.
-- Interfaces: services `app` and `playwright`.
-- Depends on: fin-437 (playwright command runs its config).
-- Consumed by: phase Verify command and docker-based E2E runs.
-- Acceptance:
-  - `app.build.context` is `..` and the real multi-stage Dockerfile is used.
-  - `app` sets `LLM_MOCK=true` and healthchecks `curl -f http://localhost:8010/api/health`.
-  - `playwright` sets `BASE_URL=http://app:8010` and runs `cd /app/test && npm install && npx playwright test --project=chromium`.
-- Verify: `cd finally && docker compose -f test/docker-compose.test.yml config`
-- Close rule: `fin-q5r` closes only after Verify passes.
-
 ### fin-03k: finally/test/specs/dashboard.spec.ts
+
 - Scope: dashboard load, layout, and connection status per docs/specs/testing-and-e2e.md section 3.
 - Architecture: architecture.md, E2E specs (`finally/test/specs/`).
 - Interfaces: Playwright spec using DashboardPage and fixtures.
@@ -107,35 +146,6 @@ Execution queue: unresolved work first, ordered by dependency. Each block names 
   - Cash balance decreases after a buy and increases after a sell (via API helper or UI trade).
 - Verify: the phase Verify command (see Phase context).
 - Close rule: `fin-03k` closes only after Verify passes.
-
-### fin-r9v: finally/test/e2e.spec.ts
-- Scope: root smoke test and the golden path from docs/specs/testing-and-e2e.md section 3: load, 10 tickers, buy 5 AAPL, verify position, sell 3 AAPL, verify cash, add PYPL, remove NFLX, chat "What's my portfolio?", verify heatmap.
-- Architecture: architecture.md, E2E root spec.
-- Interfaces: Playwright test file importing `test` and `expect` from fixtures/base.ts.
-- Depends on: fin-03k, fin-l9y, fin-q4v, fin-fnl, fin-437.
-- Consumed by: phase Verify command.
-- Acceptance:
-  - Fresh load shows `FinAlly` heading and `$10,000` cash.
-  - Default watchlist renders AAPL, GOOGL, MSFT, AMZN, TSLA, NVDA, META, JPM, V, NFLX.
-  - Buy 5 AAPL reduces cash by 5 times the displayed price and shows a position row with qty 5.
-  - Sell 3 AAPL increases cash and leaves qty 2.
-  - Adding PYPL shows it in the watchlist; removing NFLX leaves 10 rows total including PYPL.
-  - Chat reply is non-empty text and never raw `{...}` JSON.
-  - Browser interaction rule: at least one test drives click, type, and submit, then asserts the DOM or API state change.
-- Verify: the phase Verify command (see Phase context).
-- Close rule: `fin-r9v` closes only after Verify passes.
-
-### fin-5q3: finally/planning/PLAN.md
-- Scope: this planning artifact. It exists and is non-empty.
-- Architecture: architecture.md, planning directory.
-- Interfaces: none (document only).
-- Depends on: `<none>`.
-- Consumed by: phase Verify command (existence check).
-- Acceptance:
-  - File exists at `finally/planning/PLAN.md` under the rig worktree.
-  - File is non-empty and contains the Bead map for this phase.
-- Verify: `test -s finally/planning/PLAN.md`
-- Close rule: `fin-5q3` closes only after Verify passes.
 
 ## Phase context
 
