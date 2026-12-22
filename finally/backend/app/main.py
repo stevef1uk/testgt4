@@ -12,14 +12,17 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api import router
-from app.db.connection import default_db_path, init_db
-from app.market.cache import PriceCache
-from app.portfolio.repository import PortfolioRepository
-from app.portfolio.snapshots import record_snapshot
 
 
 def _record_baseline_snapshot(db_path: Path) -> None:
-    """Persist a portfolio snapshot so the P&L history has a starting point."""
+    """Persist a portfolio snapshot so the P&L history has a starting point.
+
+    Imports are deferred so importing app.main loads no db/market/portfolio module.
+    """
+    from app.market.cache import PriceCache
+    from app.portfolio.repository import PortfolioRepository
+    from app.portfolio.snapshots import record_snapshot
+
     repo = PortfolioRepository(db_path)
     try:
         record_snapshot(repo, PriceCache())
@@ -35,6 +38,8 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     market task) is owned by core-market-infrastructure; the baseline snapshot
     here uses an empty cache so it values cash only.
     """
+    from app.db.connection import default_db_path, init_db
+
     db_path = default_db_path()
     init_db(db_path)
     _record_baseline_snapshot(db_path)
