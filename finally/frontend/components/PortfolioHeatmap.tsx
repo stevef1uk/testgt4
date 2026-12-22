@@ -43,6 +43,7 @@ export default function PortfolioHeatmap({
   refreshIntervalMs = 5000,
 }: PortfolioHeatmapProps) {
   const [rows, setRows] = useState<HeatmapPosition[]>(positions ?? []);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (positions) {

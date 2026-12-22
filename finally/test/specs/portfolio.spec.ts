@@ -77,10 +77,8 @@ test.describe("Portfolio summary", () => {
     const portfolio = new PortfolioPage(page);
     await portfolio.goto();
 
-    const rows = await portfolio.positions.locator("tbody tr").count();
-    if (rows === 0) {
-      await expect(portfolio.totalValue).toHaveText("$10,000.00");
-      expect(await portfolio.positionRowCount()).toBe(0);
-    }
+    await expect(portfolio.totalValue).toHaveText("$10,000.00");
+    await expect(portfolio.positions.locator("tbody tr")).toHaveCount(0);
+    expect(await portfolio.positionRowCount()).toBe(0);
   });
 });

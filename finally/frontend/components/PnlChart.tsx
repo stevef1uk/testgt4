@@ -23,6 +23,7 @@ export default function PnlChart({
   height = 160,
 }: PnlChartProps) {
   const [history, setHistory] = useState<PnlPoint[]>(points ?? []);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (points) {
@@ -35,16 +36,23 @@ export default function PnlChart({
     const load = async () => {
       try {
         const res = await fetch("/api/portfolio/history");
-        if (!res.ok) return;
+        if (!res.ok) {
+          if (!cancelled) setError(`Failed to load portfolio history (HTTP ${res.status})`);
+          return;
+        }
         const json = (await res.json()) as PnlPoint[] | { snapshots: PnlPoint[] };
         const series = Array.isArray(json)
           ? json
           : Array.isArray(json?.snapshots)
             ? json.snapshots
             : [];
-        if (!cancelled) setHistory(series);
+        if (!cancelled) {
+          setError(null);
+          setHistory(series);
+        }
       } catch {
-        // keep last known series on transient network errors
+        // keep last known series, but surface the failure to the user
+        if (!cancelled) setError("Network error loading portfolio history");
       }
     };
 
@@ -80,6 +88,11 @@ export default function PnlChart({
       className="bg-slate-900/90 border border-slate-800 rounded-xl p-4"
     >
       <h2 className="text-sm font-semibold text-slate-200 mb-3">Portfolio Value</h2>
+      {error && (
+        <p data-testid="pnl-chart-error" role="alert" className="text-xs text-red-400 mb-2">
+          {error}
+        </p>
+      )}
       {values.length === 0 ? (
         <p data-testid="pnl-chart-empty" className="text-xs text-slate-400">
           No history yet.

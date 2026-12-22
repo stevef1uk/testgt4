@@ -38,6 +38,7 @@ export default function PortfolioSummary({
   refreshIntervalMs = 5000,
 }: PortfolioSummaryProps) {
   const [data, setData] = useState<PortfolioData | null>(portfolio ?? null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (portfolio) {
@@ -50,11 +51,18 @@ export default function PortfolioSummary({
     const load = async () => {
       try {
         const res = await fetch("/api/portfolio");
-        if (!res.ok) return;
+        if (!res.ok) {
+          if (!cancelled) setError(`Failed to load portfolio (HTTP ${res.status})`);
+          return;
+        }
         const json = (await res.json()) as PortfolioData;
-        if (!cancelled) setData(json);
+        if (!cancelled) {
+          setError(null);
+          setData(json);
+        }
       } catch {
-        // keep last known live values on transient network errors
+        // keep last known live values, but surface the failure to the user
+        if (!cancelled) setError("Network error loading portfolio");
       }
     };
 
@@ -93,6 +101,11 @@ export default function PortfolioSummary({
           {data ? formatSignedCurrency(pnl) : "—"}
         </p>
       </div>
+      {error && (
+        <p data-testid="portfolio-error" role="alert" className="col-span-3 text-xs text-red-400">
+          {error}
+        </p>
+      )}
     </section>
   );
 }

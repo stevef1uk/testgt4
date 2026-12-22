@@ -43,6 +43,7 @@ export default function PositionsTable({
   refreshIntervalMs = 5000,
 }: PositionsTableProps) {
   const [rows, setRows] = useState<Position[]>(positions ?? []);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (positions) {
@@ -55,11 +56,18 @@ export default function PositionsTable({
     const load = async () => {
       try {
         const res = await fetch("/api/portfolio");
-        if (!res.ok) return;
+        if (!res.ok) {
+          if (!cancelled) setError(`Failed to load positions (HTTP ${res.status})`);
+          return;
+        }
         const json = (await res.json()) as { positions?: Position[] };
-        if (!cancelled) setRows(json.positions ?? []);
+        if (!cancelled) {
+          setError(null);
+          setRows(json.positions ?? []);
+        }
       } catch {
-        // keep last known live values on transient network errors
+        // keep last known live values, but surface the failure to the user
+        if (!cancelled) setError("Network error loading positions");
       }
     };
 
@@ -77,6 +85,11 @@ export default function PositionsTable({
       className="bg-slate-900/90 border border-slate-800 rounded-xl p-4"
     >
       <h2 className="text-sm font-semibold text-slate-200 mb-3">Positions</h2>
+      {error && (
+        <p data-testid="positions-error" role="alert" className="text-xs text-red-400 mb-2">
+          {error}
+        </p>
+      )}
       {rows.length === 0 ? (
         <p data-testid="positions-empty" className="text-xs text-slate-400">
           No open positions.
