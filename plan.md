@@ -1,6 +1,14 @@
 # Implementation plan
 
-Active delivery phase: `database-portfolio-engine`. Bead IDs below come from `bd list --limit=0 ` in this session. Work the open beads first; the closed beads are listed last and should be verified, not reworked, unless the phase gate fails.
+Active delivery phase: `database-portfolio-engine`. Bead IDs below come from `bd list --status=open --flat --limit=0 in this session. Work the open beads first. Closed beads for this phase (for example `fin-ejb` for `finally/backend/app/db/__init__.py`) are verified, not reworked, unless the phase gate fails.
+
+## Phase verification gate
+
+The active phase is complete only when this command succeeds from the rig root (`fin/mayor/rig`):
+
+`grep -q "init_db" finally/backend/app/main.py && grep -q "record_snapshot" finally/backend/app/main.py && test -f finally/backend/app/db/__init__.py && test -f finally/backend/app/db/connection.py && test -f finally/backend/app/portfolio/__init__.py && test -f finally/backend/app/portfolio/repository.py && test -f finally/backend/app/portfolio/engine.py && test -f finally/backend/app/portfolio/snapshots.py && test -f finally/backend/app/api/schemas.py && test -f finally/backend/app/api/routes_portfolio.py && test -f finally/backend/tests/test_portfolio.py && test -f finally/backend/tests/test_portfolio_api.py && (cd finally/backend && uv run pytest tests/test_portfolio.py tests/test_portfolio_api.py -q)`
+
+Every bead below is a precondition for this gate. Do not weaken the gate to pass a single bead. Wire `init_db` and `record_snapshot` into `finally/backend/app/main.py` through the lifespan hook, as described under Phase wiring.
 
 ## Bead map
 
@@ -124,7 +132,7 @@ Active delivery phase: `database-portfolio-engine`. Bead IDs below come from `bd
 
 ## Phase wiring (not a bead)
 
-`finally/backend/app/main.py` is not in `required_files`, but the phase gate greps it for `init_db` and `record_snapshot`. Wire both through lazy imports inside the lifespan hook (architecture HTTP + entrypoint items 2 and 4) so no import-time dependency on `app.db` or `app.portfolio` is added to `main.py`. This wiring is a shared responsibility of fin-1lq, fin-t3i and fin-126; it does not require new beads.
+`finally/backend/app/main.py` is not in `required_files`, but the phase gate greps it for `init_db` and `record_snapshot`. Wire both through lazy imports inside the lifespan hook (architecture HTTP and entrypoint items 2 and 4) so no import-time dependency on `app.db` or `app.portfolio` is added to `main.py`. This wiring is a shared responsibility of fin-1lq, fin-t3i and fin-126; it does not require new beads.
 
 ## Future considerations
 
