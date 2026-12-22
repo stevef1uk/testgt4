@@ -10,13 +10,17 @@ Bead ID: fin-lbx
 Phase: project-foundation
 Scenarios:
 - /api/health via TestClient returns the exact health body
-- GET / with an exported index.html present (FRONTEND_OUT_DIR set to a tmp dir) returns the exported HTML
+- GET / with an exported index.html present (FRONTEND_OUT_DIR set to a tmp dir) returns the exported HTML with status 200 and text/html content type
+- Next.js static export: after the frontend build, the export directory contains index.html (asserted by a test that points FRONTEND_OUT_DIR at a built export and checks the file exists)
+- skeleton page served by GET / contains the required FinAlly heading text (an h1 or visible title containing "FinAlly")
 - GET / with the export missing returns 503 with a diagnostic body and no placeholder markup
 - importing app.main loads no app.db or app.market module
 Assertions:
 - /api/health status 200 and decoded JSON equals {"status": "ok"}
 - GET / status 503 when index.html is missing; body names the missing export
-- GET / returns the file contents when index.html exists
+- GET / status 200 when index.html exists, content-type text/html, and body equals the exported index.html bytes
+- exported index.html file exists on disk under the export directory after the frontend build
+- served HTML body contains the FinAlly heading text ("FinAlly") and no placeholder markup
 - sys.modules has no app.db or app.market entries after import app.main
 
 ### project-foundation-support
