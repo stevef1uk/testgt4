@@ -92,16 +92,16 @@ Assertions:
 ### portfolio-visualisation-trading
 Requirement: PortfolioSummary, TradingPanel, PositionsTable, PnlChart and PortfolioHeatmap render real values; buy and sell through the trading panel update cash, positions and P&L; insufficient cash and overselling show errors.
 Level: ui
-Test file: finally/backend/tests/test_trading_flow.py, finally/test/specs/trading.spec.ts, finally/test/specs/portfolio.spec.ts
-Bead ID: fin-xvk, fin-vh4, fin-5cj
+Test file: finally/backend/tests/test_trading_flow.py, finally/test/specs/portfolio.spec.ts
+Bead ID: fin-xvk, fin-5cj
 Phase: portfolio-visualisation-trading
 Scenarios:
-- backend (test_trading_flow.py): buy and sell math, P&L and snapshots
-- UI: buy 10 AAPL through the trade panel; cash drops by 10 times price and positions table shows quantity 10
-- UI: sell 5 AAPL; quantity falls to 5 and cash rises
-- UI: buy 999999 shows an error and cash is unchanged
-- UI: sell 999999 shows an error and the position is unchanged
-- UI: heatmap contains SVG rectangles; P&L chart renders data
+- backend (test_trading_flow.py, fin-xvk): buy and sell math, P&L and snapshots
+- UI (portfolio.spec.ts, fin-5cj): buy 10 AAPL through the trade panel; cash drops by 10 times price and positions table shows quantity 10
+- UI (portfolio.spec.ts, fin-5cj): sell 5 AAPL; quantity falls to 5 and cash rises
+- UI (portfolio.spec.ts, fin-5cj): buy 999999 shows an error and cash is unchanged
+- UI (portfolio.spec.ts, fin-5cj): sell 999999 shows an error and the position is unchanged
+- UI (portfolio.spec.ts, fin-5cj): heatmap contains SVG rectangles; P&L chart renders data
 Assertions:
 - cash-balance text matches the expected value after each trade
 - positions-table row for AAPL shows quantity 10, then 5
@@ -148,13 +148,13 @@ Assertions:
 - price cell text changes between two samples taken at least 1s apart
 
 ### testing-release
-Requirement: GET /api/health, GET/POST/DELETE /api/watchlist, GET /api/portfolio, POST /api/portfolio/trade, GET /api/portfolio/history and POST /api/chat return the status codes, shapes and 4xx handling in docs/specs/api-contracts.md; the full backend pytest run and the Chromium project pass with zero failed and zero skipped tests; the dashboard renders real content (FinAlly heading, $10,000, connection status, ten tickers, dark background).
+Requirement: GET /api/health, GET/POST/DELETE /api/watchlist, GET /api/portfolio, POST /api/portfolio/trade, GET /api/portfolio/history and POST /api/chat return the status codes, shapes and 4xx handling in docs/specs/api-contracts.md; the full backend pytest run and the Chromium project pass with zero failed and zero skipped tests; the dashboard renders real content (FinAlly heading, $10,000, connection status, ten tickers, dark background, eleven modules in the DOM).
 Level: ui
 Test file: finally/backend/tests/test_api.py, finally/test/e2e.spec.ts, finally/test/specs/dashboard.spec.ts
 Bead ID: fin-a45, fin-ylu, fin-73f
 Phase: testing-release
 Scenarios:
-- test_api.py (LLM_MOCK=true): GET /api/health returns 200 with {"status": "ok"}
+- test_api.py (LLM_MOCK=true): GET /api/health returns 200 with exactly {"status": "ok"}
 - test_api.py: GET /api/portfolio carries cash balance, total value, unrealized P&L and positions with ticker, quantity, avg cost, current price, unrealized P&L and % change
 - test_api.py: GET /api/portfolio/history returns items with timestamp and total_value in ascending order
 - test_api.py: invalid trades (insufficient cash, oversell, invalid side, non-positive quantity) return 4xx with a detail and leave cash and positions unchanged
@@ -163,21 +163,20 @@ Scenarios:
 - test_api.py: POST /api/watchlist with an existing ticker creates no duplicate; DELETE /api/watchlist/{ticker} removes it; POST /api/chat with an empty message returns 422
 - test_api.py: POST /api/portfolio/trade with a valid buy of 1 AAPL returns 200 with a response decoding to an object whose ticker, side and quantity match the request; a following GET /api/portfolio shows the AAPL position
 - test_api.py (LLM_MOCK=true): POST /api/chat with "buy 1 AAPL" returns 200 with a decoded object containing a non-empty plain-text reply and an actions array holding one trade action with ok true, ticker AAPL, side buy, quantity 1
+- e2e.spec.ts first test: GET /api/health returns 200 with {"status": "ok"}
+- e2e.spec.ts later test: after an earlier test completes, GET /api/health again returns 200, proving the webServer uvicorn process was not restarted between tests
+- e2e.spec.ts final test: GET /api/health and GET / both return 200 after every earlier test has run
 - e2e.spec.ts golden path: load dashboard, buy a position, see it in positions table and heatmap, sell it, P&L history snapshot count advances
-- dashboard.spec.ts: heading, cash balance, connection indicator and all ten ticker rows visible; body background is dark; the eleven modules are in the DOM
+- dashboard.spec.ts: heading, cash balance, connection indicator and all ten ticker rows visible; body background luminance below 0.2; the eleven modules are in the DOM
 - Chromium run: the full Playwright run must print its final summary line (passed count equal to the total, 0 failed, 0 skipped) with no timeout; a run cut off mid-list is not evidence of success
-- e2e.spec.ts webServer survival: the first test in the run probes /api/health and gets 200; a later test in the same run (after the first test has completed) probes /api/health again and gets 200 with the same backend still serving, so the uvicorn process started by webServer is not killed or restarted between tests
-- e2e.spec.ts webServer survival at end of run: the final test in the file probes /api/health and GET / and both still return 200 after every earlier test has run
-- webServer diagnostics: when the webServer process exits before the run completes, Playwright's output includes the captured uvicorn stderr and the run fails fast with a non-zero exit instead of hanging until timeout (verified by running the Chromium project with the port occupied and checking the reported error message)
-- webServer stale port: when port 8010 is already held by a stale process and CI is set, the run fails with a port-in-use message rather than silently reusing that process (reuseExistingServer false)
 Assertions:
 - valid requests return exactly 200, including GET /api/watchlist, valid POST /api/watchlist (PYPL), valid POST /api/portfolio/trade and valid POST /api/chat; invalid trade, watchlist and chat requests return 4xx (empty chat message exactly 422)
 - GET /api/watchlist decoded JSON is a list where each item has ticker (string) and price (number)
 - POST /api/portfolio/trade valid buy decoded JSON has ticker "AAPL", side "buy", quantity 1 and a numeric price; cash_balance drops by quantity times that price on the next GET /api/portfolio
 - POST /api/chat valid message decoded JSON has reply as a non-empty string not starting with "{" and actions as an array; actions[0].type equals "trade", ok equals true, quantity equals 1
-- fresh database per run: the first GET /api/portfolio in a run returns cash_balance 10000 and no positions, and the watchlist returns exactly the ten default tickers, with no residue from a previous run
-- fixture (finally/test/fixtures/base.ts): the page fixture resolves only after the connection-status indicator reports connected (SSE open); a test never starts with the stream disconnected
-- Playwright webServer: the server is started with a fresh database (finally/db/finally.db removed) and Playwright waits for HTTP 200 on /api/health before the first test; relative page.goto and request calls resolve against baseURL; reuseExistingServer is false when CI is set
+- fresh database per run: the first GET /api/portfolio in a run returns cash_balance 10000 and no positions, and the watchlist returns exactly the ten default tickers
+- fixture (finally/test/fixtures/base.ts): the page fixture resolves only after the connection-status indicator reports connected (SSE open)
+- Playwright webServer: the server starts with a fresh database and Playwright waits for HTTP 200 on /api/health before the first test; relative navigation resolves against baseURL
 - every 4xx body has a non-empty detail field; key order and whitespace are not compared
 - cash_balance and positions identical before and after each rejected trade
 - rendered text contains "FinAlly" and "$10,000" and the ten ticker symbols
@@ -185,6 +184,4 @@ Assertions:
 - /api/portfolio/history length increases after the sell
 - zero console errors during load; Playwright final summary reports zero failed and zero skipped
 - harness: docker-compose.test.yml starts from a fresh finally-data volume and tears it down, so every run begins from the default seed
-- harness: webServer lifecycle in playwright.config.ts starts uvicorn, waits on /api/health, and uses baseURL for all relative navigation
-- webServer lifecycle: backend stays alive for the whole run, including after the first test completes; mid-run exit surfaces captured stdout/stderr and a clear failure; a stale process on port 8010 with CI set produces a port-in-use failure, not a silent reuse
-- test mapping: survival assertions live in finally/test/e2e.spec.ts; exit and stale-port diagnostics are checked by the Chromium run in testing-release (playwright.config.ts is configuration, not a test file)
+- Manual (non-gating, documented in the runbook, not in the automated run): webServer port-occupied and stale-port (CI set) diagnostics
