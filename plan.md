@@ -1,6 +1,6 @@
 # Implementation plan: database-portfolio-engine
 
-Active phase: Database & Portfolio Engine (`database-portfolio-engine`). This plan covers only the ten paths in this phase's `required_files`. Watchlist routes belong to `watchlist-market-ui` and are out of scope here. Bead IDs below are the open or closed implement beads reported by `bd list --limit=0 ` in this session. Do not create duplicates.
+Active phase: Database & Portfolio Engine (`database-portfolio-engine`). This plan covers only the ten paths in this phase's `required_files`. Watchlist routes belong to `watchlist-market-ui` and are out of scope here. Bead IDs below are the open or closed implement beads reported by `bd list --limit=0 in this session. Do not create duplicates.
 
 ## Phase verification gate
 
@@ -51,15 +51,6 @@ The lifespan hook in `finally/backend/app/main.py` must lazily import `init_db` 
 - Acceptance: `app.db` imports cleanly; no eager import of `connection`, `schema` or `seed`.
 - Verify: `cd finally/backend && uv run python -c "import app.db"`
 
-### fin-1lq: finally/backend/app/db/connection.py
-- Scope: SQLite connection and initialisation. Creates the database file and parent directory, applies `schema.sql`, and seeds defaults on first run.
-- Architecture: database-and-portfolio spec, section 1 (lazy initialisation).
-- Interfaces: `get_connection(path) -> sqlite3.Connection` (row factory and foreign keys enabled); `init_db(path) -> None` (idempotent schema and seed).
-- Depends on: finally/backend/app/db/__init__.py
-- Consumed by: finally/backend/app/portfolio/repository.py, finally/backend/app/main.py (lazy import in lifespan)
-- Acceptance: `init_db(path)` is idempotent; a second call does not duplicate seed rows; the default `cash_balance` is `10000.0`; the ten default watchlist tickers are seeded once.
-- Verify: `cd finally/backend && uv run pytest tests/test_portfolio.py -q`
-
 ### fin-pkh: finally/backend/app/portfolio/__init__.py
 - Scope: Package marker for `app.portfolio`. Imports nothing and defines no logic.
 - Architecture: portfolio layering. SQL CRUD lives in `repository.py`, trade math in `engine.py`, snapshots in `snapshots.py`.
@@ -68,6 +59,15 @@ The lifespan hook in `finally/backend/app/main.py` must lazily import `init_db` 
 - Consumed by: finally/backend/app/portfolio/repository.py, finally/backend/app/portfolio/engine.py, finally/backend/app/portfolio/snapshots.py
 - Acceptance: `import app.portfolio` succeeds with no side effects.
 - Verify: `cd finally/backend && uv run python -c "import app.portfolio"`
+
+### fin-1lq: finally/backend/app/db/connection.py
+- Scope: SQLite connection and initialisation. Creates the database file and parent directory, applies `schema.sql`, and seeds defaults on first run.
+- Architecture: database-and-portfolio spec, section 1 (lazy initialisation).
+- Interfaces: `get_connection(path) -> sqlite3.Connection` (row factory and foreign keys enabled); `init_db(path) -> None` (idempotent schema and seed).
+- Depends on: finally/backend/app/db/__init__.py
+- Consumed by: finally/backend/app/portfolio/repository.py, finally/backend/app/main.py (lazy import in lifespan)
+- Acceptance: `init_db(path)` is idempotent; a second call does not duplicate seed rows; the default `cash_balance` is `10000.0`; the ten default watchlist tickers are seeded once.
+- Verify: `cd finally/backend && uv run pytest tests/test_portfolio.py -q`
 
 ### fin-f91: finally/backend/app/portfolio/repository.py
 - Scope: SQL CRUD for cash balance, positions, trades, snapshots, watchlist and chat messages. No trade validation.
@@ -78,15 +78,6 @@ The lifespan hook in `finally/backend/app/main.py` must lazily import `init_db` 
 - Acceptance: a position's quantity and average cost persist across reads; snapshots are ordered by `recorded_at`; read methods never mutate state.
 - Verify: `cd finally/backend && uv run pytest tests/test_portfolio.py -q`
 
-### fin-8x5: finally/backend/app/portfolio/engine.py
-- Scope: Market-order trade validation and execution. Buys need sufficient cash. Sells need sufficient shares. Quantities must be positive. Prices come from the shared `PriceCache`. Zero fees.
-- Architecture: database-and-portfolio spec, section 4 (trading engine).
-- Interfaces: `execute_trade(repo, cache, ticker, quantity, side) -> TradeResult`. Raises a validation error on rejection. Takes a snapshot after a successful trade.
-- Depends on: finally/backend/app/portfolio/repository.py, finally/backend/app/portfolio/__init__.py, finally/backend/app/portfolio/snapshots.py
-- Consumed by: finally/backend/app/api/routes_portfolio.py
-- Acceptance: buy with insufficient cash is rejected and leaves cash and positions unchanged; sell of more shares than held is rejected; a full sell removes the position row; a partial sell reduces quantity and keeps `avg_cost`; buys update weighted average cost; zero or negative quantity is rejected.
-- Verify: `cd finally/backend && uv run pytest tests/test_portfolio.py -q`
-
 ### fin-t3i: finally/backend/app/portfolio/snapshots.py
 - Scope: Portfolio valuation and snapshot recording. `total_value = cash_balance + sum(quantity * current_price)`. Positions without a cached price contribute nothing.
 - Architecture: database-and-portfolio spec, section 4 (snapshots).
@@ -94,6 +85,15 @@ The lifespan hook in `finally/backend/app/main.py` must lazily import `init_db` 
 - Depends on: finally/backend/app/portfolio/repository.py, finally/backend/app/market/cache.py
 - Consumed by: finally/backend/app/portfolio/engine.py, finally/backend/app/main.py (lazy import in lifespan, 30s loop)
 - Acceptance: `record_snapshot` persists a row with the computed total; a position missing from the cache is skipped; the total equals cash plus marked positions.
+- Verify: `cd finally/backend && uv run pytest tests/test_portfolio.py -q`
+
+### fin-8x5: finally/backend/app/portfolio/engine.py
+- Scope: Market-order trade validation and execution. Buys need sufficient cash. Sells need sufficient shares. Quantities must be positive. Prices come from the shared `PriceCache`. Zero fees.
+- Architecture: database-and-portfolio spec, section 4 (trading engine).
+- Interfaces: `execute_trade(repo, cache, ticker, quantity, side) -> TradeResult`. Raises a validation error on rejection. Takes a snapshot after a successful trade.
+- Depends on: finally/backend/app/portfolio/repository.py, finally/backend/app/portfolio/__init__.py, finally/backend/app/portfolio/snapshots.py
+- Consumed by: finally/backend/app/api/routes_portfolio.py
+- Acceptance: buy with insufficient cash is rejected and leaves cash and positions unchanged; sell of more shares than held is rejected; a full sell removes the position row; a partial sell reduces quantity and keeps `avg_cost`; buys update weighted average cost; zero or negative quantity is rejected.
 - Verify: `cd finally/backend && uv run pytest tests/test_portfolio.py -q`
 
 ### fin-wn4: finally/backend/app/api/schemas.py
@@ -134,7 +134,7 @@ The lifespan hook in `finally/backend/app/main.py` must lazily import `init_db` 
 
 ## Queue order
 
-Dependencies run first: fin-u8a, fin-pkh, fin-1lq, fin-f91, fin-8x5, fin-t3i, fin-wn4, fin-nfq, fin-chp, fin-lv4. Shared gate: `(cd finally/backend && uv run pytest tests/test_portfolio.py tests/test_portfolio_api.py -q)`.
+Dependencies run first, and `fin-t3i` (snapshots) precedes `fin-8x5` (engine) because the engine depends on snapshots: fin-u8a, fin-pkh, fin-1lq, fin-f91, fin-t3i, fin-8x5, fin-wn4, fin-nfq, fin-chp, fin-lv4. Shared gate: `(cd finally/backend && uv run pytest tests/test_portfolio.py tests/test_portfolio_api.py -q)`.
 
 ## Future considerations
 
