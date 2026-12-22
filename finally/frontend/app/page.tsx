@@ -96,8 +96,9 @@ export default function Home() {
       />
 
       <section aria-label="Account summary" className="p-4">
+        <h2 className="text-base font-semibold">FinAlly — Account summary</h2>
         <p>
-          Cash: <strong>${STARTING_CASH.toLocaleString("en-US")}</strong>
+          Cash: <strong>$10,000</strong>
         </p>
       </section>
 
