@@ -1,8 +1,15 @@
 # Implementation plan — testing-release (Phase 8)
 
-## Rework note (QA plan review)
+## Scope and rework
 
-QA reported that the shared verification gate is red. The three failing Chromium specs are `specs/trading.spec.ts:21`, `:34`, and `:49`. They fail with `Insufficient cash ... balance is 19.12` because earlier specs leave the shared SQLite DB depleted, and the webServer resets it only once per run. The harness fix (per-test state isolation or a per-spec reset) is outside the closed scope of fin-6n4 and is deferred to QA/test rework. Bead order below puts unresolved debt first: `fin-6n4` is still open, so it leads the queue. The other eight beads are already closed; they are listed so their exact paths and dependency edges stay visible to QA.
+This phase covers the nine `testing-release` required paths. Bead IDs below come from `bd list --limit=0 ` output in this session. fin-6n4 is OPEN and is the first item in the queue. The other eight beads are CLOSED from earlier attempts and are listed so their paths and dependency edges stay visible. Closed status does not waive their acceptance: each must still pass once the shared gate runs.
+
+QA reported that the full Chromium gate is red. Specs that run before others leave the shared SQLite database depleted (for example, `Insufficient cash ... balance is 19.12` in trading specs), because the webServer seeds the DB only once per run. That isolation defect is in scope for this phase. It is resolved by changing the owned files below, not by deferring it. No new beads are created for it.
+
+Isolation requirement (owned by fin-437 and fin-l9y together):
+- Every spec file starts from the $10,000 seed. The polecat chooses one mechanism that matches architecture.md and SPEC testing section: a per-run fresh DB path configured in `finally/test/playwright.config.ts`, or a fixture in `finally/test/fixtures/base.ts` that re-seeds state before each test.
+- The mechanism must not change `finally/test/specs/*` files outside this phase's required paths.
+- Verification is the full gate command below, run from a clean DB. A passing single spec alone is not sufficient.
 
 ## Bead map
 
@@ -16,18 +23,18 @@ QA reported that the shared verification gate is red. The three failing Chromium
 - Verify: `docker compose -f finally/test/docker-compose.test.yml config` validates; full run of the phase gate.
 
 ### fin-437: finally/test/playwright.config.ts
-- Scope: Chromium project, `testMatch` covering `e2e.spec.ts` and `specs/**/*.spec.ts`, webServer that rebuilds the frontend and starts uvicorn on port 8010.
+- Scope: Chromium project, `testMatch` covering `e2e.spec.ts` and `specs/**/*.spec.ts`, webServer that rebuilds the frontend and starts uvicorn on port 8010. Owns the per-run DB reset path used by the isolation requirement.
 - Architecture: testing-and-e2e config section.
 - Interfaces: default export from `defineConfig`; `baseURL` from `BASE_URL`.
 - Depends on: `finally/test/fixtures/base.ts` (fin-l9y).
 - Consumed by: fin-6n4.
-- Acceptance: `workers: 1`; `reuseExistingServer` is false under CI; `webServer.url` is `/api/health`.
-- Verify: `cd finally/test && npx playwright test --list` parses the config (listing only; the full run is the phase gate).
+- Acceptance: `workers: 1`; `reuseExistingServer` is false under CI; `webServer.url` is `/api/health`; the DB starts from the seed for the full run.
+- Verify: `cd finally/test && npx playwright test --list` parses the config; the full gate is the phase proof.
 
 ### fin-zxx: finally/planning/PLAN.md
 - Scope: this planning document, kept consistent with the Bead map above.
 - Architecture: planning artifact for the active phase.
-- Acceptance: lists every testing-release `required_files` path exactly once, each with a real bead ID.
+- Acceptance: lists every testing-release `required_files` path exactly once, each with a real bead ID from `bd list`.
 - Verify: `test -f finally/planning/PLAN.md`.
 
 ### fin-q4v: finally/test/pages/dashboard.page.ts
@@ -39,7 +46,7 @@ QA reported that the shared verification gate is red. The three failing Chromium
 - Verify: `cd finally/test && npx tsc --noEmit`.
 
 ### fin-l9y: finally/test/fixtures/base.ts
-- Scope: extends the Playwright `test` with a `dashboard` fixture that navigates to `/` and waits for the SSE connection.
+- Scope: extends the Playwright `test` with a `dashboard` fixture that navigates to `/` and waits for the SSE connection. Owns the per-test re-seed if the isolation mechanism uses fixtures.
 - Architecture: shared fixtures section.
 - Depends on: fin-q4v (`finally/test/pages/dashboard.page.ts`).
 - Consumed by: fin-437, fin-73f, fin-ylu.
@@ -75,11 +82,10 @@ QA reported that the shared verification gate is red. The three failing Chromium
 - Acceptance: the first-load test asserts the heading, cash, connection indicator, and ten tickers; the health test expects status 200 with `status: ok`.
 - Verify: `cd finally/test && npx playwright test specs/dashboard.spec.ts --project=chromium`.
 
-## Deferred (not this phase)
-
-- `finally/test/specs/trading.spec.ts` (buy, sell, insufficient cash, oversell) is referenced by QA but is not in this phase's `required_files`. Its shared-DB isolation fix is deferred to QA/test rework.
-- Frontend component and backend route beads from earlier phases are already closed and are not re-planned here.
-
 ## Verification gate
 
+The phase is complete only when this full command passes from a clean DB:
+
 `(cd finally/backend && LLM_MOCK=true uv run pytest -q) && (cd finally/test && npm install --ignore-scripts && npx playwright test --project=chromium)`
+
+Partial spec runs do not satisfy the gate.
