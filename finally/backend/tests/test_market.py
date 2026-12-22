@@ -16,6 +16,9 @@ from app.market import (
     run_market_task,
 )
 from app.market.simulator import DEFAULT_SEED_PRICES
+from fastapi.testclient import TestClient
+
+from app.main import create_app
 
 
 # --- Interface conformance -------------------------------------------------
@@ -34,6 +37,37 @@ def test_providers_expose_interface_methods() -> None:
     for cls in (SimulatorProvider, MassiveProvider):
         for name in ("start", "stop", "add_ticker", "remove_ticker"):
             assert callable(getattr(cls, name))
+
+
+# --- SSE route integration -------------------------------------------------
+
+def test_stream_prices_route_returns_sse_frames(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.api import routes_stream
+
+    async def _finite_stream(cache: PriceCache, interval: float = 0.5):  # type: ignore[no-untyped-def]
+        # Bounded stand-in for the endless SSE generator: TestClient buffers the
+        # full ASGI response, so an infinite stream would never return.
+        for quote in cache.all().values():
+            data = json.dumps(quote)
+            yield f"event: price\ndata: {data}\n\n"
+            yield f"data: {data}\n\n"
+
+    monkeypatch.setattr(routes_stream, "price_event_stream", _finite_stream)
+    app = create_app()
+    with TestClient(app) as client:
+        # Seed one quote so the stream has a frame to emit without waiting on ticks.
+        app.state.price_cache.update("AAPL", 190.0)
+        with client.stream("GET", "/api/stream/prices") as resp:
+            assert resp.status_code == 200
+            assert resp.headers["content-type"].startswith("text/event-stream")
+            data_lines = []
+            for line in resp.iter_lines():
+                if line.startswith("data:"):
+                    data_lines.append(line)
+                    break
+        payload = json.loads(data_lines[0][len("data:"):].strip())
+        assert payload["ticker"] == "AAPL"
+        assert payload["price"] == 190.0
 
 
 # --- GBM simulator output --------------------------------------------------
