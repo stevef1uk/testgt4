@@ -132,14 +132,14 @@ Assertions:
 ### application-polish
 Requirement: page.tsx mounts all eleven UI modules at once; chat, SSE, navigation and MVP journeys work; the page has no console errors and no /_next/static 404s.
 Level: ui
-Test file: finally/test/specs/navigation.spec.ts, finally/test/specs/chat.spec.ts, finally/test/specs/sse.spec.ts, finally/test/specs/mvp.spec.ts
+Test file: finally/test/specs/navigation.spec.ts, finally/test/specs/sse.spec.ts, finally/test/specs/mvp.spec.ts
 Bead ID: fin-tel, fin-eej, fin-1um
 Phase: application-polish
 Scenarios:
 - navigation.spec.ts: all eleven modules (Header, Sidebar, Watchlist, MarketOverview, PriceChart, PortfolioSummary, PositionsTable, PortfolioHeatmap, PnlChart, TradingPanel, ChatAssistant) are visible at once; clicking AAPL then MSFT switches the chart and highlights the active row
-- chat.spec.ts: type "buy 1 AAPL", click Send, see the Trade Fill badge and an updated cash value; reply is clean text
 - sse.spec.ts: price cells change within 5s; the status indicator reconnects after a forced disconnect
 - mvp.spec.ts: full user journey through watchlist, trade and portfolio in the UI
+- mvp.spec.ts chat journey: type "buy 1 AAPL", click Send, see the Trade Fill badge and an updated cash value; reply is clean text
 Assertions:
 - aria-label and data-testid locators for all eleven modules are visible
 - badge text contains "Trade Fill" and "BUY 1 AAPL"
