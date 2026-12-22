@@ -6,18 +6,22 @@
 Requirement: FastAPI uv project with create_app in finally/backend/app/main.py; GET /api/health returns {"status": "ok"}; GET / serves the Next.js export index.html or returns 503 diagnostic when missing, never a placeholder.
 Level: unit
 Test file: finally/backend/tests/test_health.py
-Bead ID: fin-lbx (test file, closed); source bead fin-ykj (main.py, in progress)
+Bead ID: fin-rw1 (page.tsx skeleton, open; owns FinAlly heading and static-export build); fin-la1 (next.config.js output export, in_progress); fin-3h5 (layout.tsx, open). Backend test_health.py companion: no open bead in bd list (fin-lbx is closed; fin-ykj is not listed), so Planner must reopen or create the owning bead before implementation.
 Phase: project-foundation
 Scenarios:
 - GET /api/health returns 200 and body {"status": "ok"}
 - GET / with FRONTEND_OUT_DIR containing index.html returns 200 and exact file contents
 - GET / with FRONTEND_OUT_DIR lacking index.html returns 503 with a diagnostic naming the missing index.html path, not an HTML placeholder
 - main.py imports no app.db or app.market module
+- next.config.js sets output to 'export' and npm run build writes finally/frontend/out/index.html
+- skeleton page (page.tsx) renders the FinAlly heading in the built export HTML, with no later-phase component imports
 Assertions:
 - status codes 200 / 503 match exactly
 - health body equals {"status": "ok"} after JSON decoding
 - 503 body names index.html and is not an HTML placeholder page
 - import of app.main succeeds via uv run python -c "import app.main"
+- finally/frontend/out/index.html exists after npm run build (static export check, build gate, no browser)
+- out/index.html contains the text FinAlly inside the heading element
 
 ### project-foundation-support
 Requirement: SQLite schema in finally/backend/app/db/schema.sql with six tables and lazy seed (user default, cash 10000.0, ten watchlist tickers) in finally/backend/app/db/seed.py; the schema test reads SQL directly via sqlite3 without importing connection.py.
