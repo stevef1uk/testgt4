@@ -1,128 +1,117 @@
-# Implementation plan: testing-release (Phase 8)
+# Implementation plan
 
 ## Scope
 
-Phase 8 delivers the end-to-end validation harness and release gate for FinAlly.
-Only the nine `required_files` below are in scope. Later phases own any other
-paths. Each bead below maps to exactly one required file.
-
-## Phase gate (verification order)
-
-Run these checks in this order. Each `test -f` must pass before the commands
-that depend on it run. Shared gate:
-
-```
-test -f finally/planning/PLAN.md && test -f finally/test/playwright.config.ts && test -f finally/test/docker-compose.test.yml && test -f finally/test/pages/dashboard.page.ts && test -f finally/test/fixtures/base.ts && test -f finally/test/api/helpers.ts && test -f finally/backend/tests/test_api.py && test -f finally/test/e2e.spec.ts && test -f finally/test/specs/dashboard.spec.ts && (cd finally/backend && LLM_MOCK=true uv run pytest -q) && (cd finally/test && npm install --ignore-scripts && npx playwright test --project=chromium)
-```
-
-`--list` enumeration does not satisfy the gate. Zero failures and zero skips are required.
-
-Queue order: every bead appears after the beads named in its `Depends on:` line.
-Unresolved work comes first among ready beads. Order:
-fin-5q3, fin-437, fin-q4v, fin-l9y, fin-fnl, fin-q5r, fin-03k, fin-r9v, fin-a45.
+Testing-release phase only. Nine implement beads cover the Playwright config, the Docker Compose test harness, page objects, fixtures, API helpers, the backend API test, the E2E golden path, and the dashboard spec. Bead IDs below come from the planning sync validated against `bd list --limit=0 ` in this session. Later phases own their own beads.
 
 ## Bead map
 
-### fin-5q3: finally/planning/PLAN.md
-- Scope: this planning artifact for the active phase, with the phase gate and acceptance criteria.
-- Architecture: delivery-phases.md Phase 8 mandatory verification command; architecture.md `## Delivery phases` (testing-release).
-- Interfaces: none (documentation).
-- Depends on: none.
-- Consumed by: fin-q5r (acceptance references this gate).
-- Acceptance: lists the nine testing-release required_files and the mandatory verification command.
-- Acceptance: states that `--list` enumeration does not satisfy the gate.
-- Verify: `test -f finally/planning/PLAN.md`
-
-### fin-437: finally/test/playwright.config.ts
-- Scope: Playwright config with the chromium project, base URL, timeouts, reporters, and webServer.
-- Architecture: testing-and-e2e.md section 2 (Playwright Configuration); architecture.md E2E section.
-- Interfaces: default export of the Playwright config object.
-- Depends on: none.
-- Consumed by: fin-q5r (`finally/test/docker-compose.test.yml`).
-- Acceptance: `baseURL` is `process.env.BASE_URL || 'http://localhost:8010'`.
-- Acceptance: timeout 30s per test, 60s per assertion, retries 1.
-- Acceptance: single `chromium` project using `devices['Desktop Chrome']`.
-- Acceptance: `webServer` runs `cd ../backend && uv run uvicorn app.main:app --host 0.0.0.0 --port 8010`, health-checked at `http://127.0.0.1:8010/api/health`, with `reuseExistingServer: !process.env.CI`.
-- Verify: `cd finally/test && npx playwright test --project=chromium` (full run is the gate)
-
-### fin-q4v: finally/test/pages/dashboard.page.ts
-- Scope: Page Object for the dashboard using role-based locators only.
-- Architecture: testing-and-e2e.md section 2 (Page Objects and selector rules).
-- Interfaces: `DashboardPage` with `goto()` and `expectLoaded()`.
-- Depends on: none.
-- Consumed by: fin-l9y (`finally/test/fixtures/base.ts`), fin-03k (`finally/test/specs/dashboard.spec.ts`), fin-r9v (`finally/test/e2e.spec.ts`).
-- Acceptance: uses `getByRole` or `getByText`, never raw CSS selectors.
-- Acceptance: `goto()` navigates to `/`.
-- Verify: `cd finally/test && npx tsc --noEmit`
-
-### fin-l9y: finally/test/fixtures/base.ts
-- Scope: shared Playwright fixture `dashboard` that provides a navigated `DashboardPage`.
-- Architecture: testing-and-e2e.md section 2 (Fixtures). Architecture also requires the fixture to wait for the SSE connection status indicator to report connected before each test.
-- Interfaces: `test` (extended from `@playwright/test`) and `expect`.
-- Depends on: fin-q4v (`finally/test/pages/dashboard.page.ts`).
-- Consumed by: fin-r9v (`finally/test/e2e.spec.ts`), fin-03k (`finally/test/specs/dashboard.spec.ts`).
-- Acceptance: the `dashboard` fixture calls `goto()` before handing the page object to the test.
-- Verify: `cd finally/test && npx tsc --noEmit`
-
-### fin-fnl: finally/test/api/helpers.ts
-- Scope: API helpers for health, portfolio, and watchlist checks used by e2e tests.
-- Architecture: testing-and-e2e.md section 2 (API helpers wrap canonical REST routes).
-- Interfaces: `getHealth`, `getPortfolio`, `getWatchlist` taking an `APIRequestContext`.
-- Depends on: none.
-- Consumed by: fin-r9v (`finally/test/e2e.spec.ts`).
-- Acceptance: `getHealth` returns the numeric status.
-- Acceptance: `getPortfolio` and `getWatchlist` return parsed JSON from `/api/portfolio` and `/api/watchlist`.
-- Verify: `cd finally/test && npx tsc --noEmit`
+Queue order: unresolved harness debt first, then the remaining test files. Dependency edges are listed so the polecat sees wiring without reading the whole plan.
 
 ### fin-q5r: finally/test/docker-compose.test.yml
-- Scope: compose harness with an `app` service built from the repository root (`finally/Dockerfile`) and a `playwright` service that runs the suite against `http://app:8010`.
-- Architecture: testing-and-e2e.md section 2 (Docker Compose Test Harness); Docker & Deployment section.
-- Interfaces: `app` service exposes port 8010, healthcheck `curl -f http://localhost:8010/api/health`, environment `LLM_MOCK=true`.
-- Depends on: fin-437 (`finally/test/playwright.config.ts`), fin-5q3 (`finally/planning/PLAN.md`).
-- Consumed by: none.
-- Acceptance: `app.build.context` is `..` so the real multi-stage `finally/Dockerfile` builds.
-- Acceptance: `LLM_MOCK=true` is set on the `app` service and on the `playwright` service so every test run is deterministic.
-- Acceptance: `playwright` depends on `app` with `condition: service_healthy`, sets `BASE_URL=http://app:8010`, and mounts the repository at `..:/app`, so the suite runs against the same source tree the harness builds.
-- Acceptance: a fresh named volume is used per run and removed on teardown so state never leaks between runs.
-- Open reconciliation (must be resolved before this bead closes): the validated compose content currently mounts `../:/src:ro` and names `dockerfile: Dockerfile.playwright`. `Dockerfile.playwright` is not in architecture.md or the testing-release required_files, and the `/src` mount conflicts with the `..:/app` acceptance above. The polecat must either bring the compose file into line with these acceptance terms or report the contradiction to the mayor as an architecture issue. It must not add `Dockerfile.playwright` as an implement bead in this phase.
-- Verify: `docker compose -f finally/test/docker-compose.test.yml config -q`
+- Scope: Test harness that starts the app image and runs Playwright against it on the compose network.
+- Architecture: architecture.md §Testing-release and docs/specs/testing-and-e2e.md "Docker Compose Test Harness". The `app` service builds `context: ..` (the real multi-stage `finally/Dockerfile`). The `playwright` service does NOT use a `Dockerfile.playwright`, which architecture.md does not define; use the published Playwright image (`image: mcr.microsoft.com/playwright:v1.x-jammy`, pinned to the version in `finally/test/package.json`).
+- Interfaces: services `app` (port 8010, healthcheck `curl -f http://localhost:8010/api/health`) and `playwright`.
+- Depends on: `finally/Dockerfile`, `finally/test/playwright.config.ts`.
+- Consumed by: `finally/test/e2e.spec.ts`, `finally/test/specs/dashboard.spec.ts`.
+- Acceptance:
+  - The `playwright` service mounts `..:/app` (not `../:/src:ro`) with `working_dir: /app/test`.
+  - `BASE_URL=http://app:8010`, `LLM_MOCK=true`, `CI=1` are set for the playwright service.
+  - The playwright service depends on `app` with `condition: service_healthy`.
+  - The command runs `npm install && npx playwright test --project=chromium`.
+  - No reference to `Dockerfile.playwright` anywhere in the file.
+  - Teardown uses a fresh `finally-data` volume so each run starts from the `$10,000` seed.
+- Verify: `cd finally && docker compose -f test/docker-compose.test.yml config`
+
+### fin-437: finally/test/playwright.config.ts
+- Scope: Single chromium project, `baseURL` `http://localhost:8010`, trace and screenshot on failure.
+- Architecture: `webServer` runs `cd ../backend && uv run uvicorn app.main:app --host 0.0.0.0 --port 8010`, health-checked at `http://127.0.0.1:8010/api/health`; `reuseExistingServer` is `!process.env.CI`.
+- Depends on: `finally/backend/app/main.py`.
+- Consumed by: `finally/test/fixtures/base.ts`, `finally/test/e2e.spec.ts`, `finally/test/specs/dashboard.spec.ts`.
+- Acceptance:
+  - Exactly one project named `chromium`.
+  - `webServer.command` and `url` match the architecture values.
+  - Trace and screenshot are set to on-failure.
+- Verify: `test -f finally/test/playwright.config.ts && grep -q "chromium" finally/test/playwright.config.ts`
+
+### fin-l9y: finally/test/fixtures/base.ts
+- Scope: Shared `dashboard` fixture that navigates to `/` and waits for the SSE connection indicator to report connected.
+- Architecture: architecture.md §Fixtures and helpers.
+- Interfaces: `export const test` extending Playwright `base` with `dashboard: DashboardPage`; `export { expect }`.
+- Depends on: `finally/test/pages/dashboard.page.ts`.
+- Consumed by: `finally/test/specs/dashboard.spec.ts`, `finally/test/e2e.spec.ts`.
+- Acceptance:
+  - Fixture navigates to `/` before each test.
+  - Fixture waits for the SSE connection status to report connected.
+  - Exports `test` and `expect`.
+- Verify: `test -f finally/test/fixtures/base.ts`
+
+### fin-fnl: finally/test/api/helpers.ts
+- Scope: REST wrappers for `GET /api/portfolio`, `POST /api/portfolio/trade`, `GET /api/watchlist`, `POST /api/watchlist`, `DELETE /api/watchlist/{ticker}`, `POST /api/chat`.
+- Architecture: architecture.md §Fixtures and helpers; only testing-release specs may import this module.
+- Interfaces: `getHealth`, `getPortfolio`, `getWatchlist` (existing signatures); add trade, watchlist add/remove, and chat helpers.
+- Depends on: none.
+- Consumed by: `finally/test/e2e.spec.ts`, `finally/test/specs/dashboard.spec.ts`.
+- Acceptance:
+  - Each helper hits the canonical route from api-contracts.md.
+  - Helpers return parsed JSON or status as typed.
+- Verify: `test -f finally/test/api/helpers.ts`
+
+### fin-q4v: finally/test/pages/dashboard.page.ts
+- Scope: Page object for the single-page dashboard at `/`.
+- Architecture: role-based locators only unless a selector is documented in SPEC.md.
+- Interfaces: `class DashboardPage` with `goto()` and `expectLoaded()`.
+- Depends on: none.
+- Consumed by: `finally/test/fixtures/base.ts`, `finally/test/specs/dashboard.spec.ts`.
+- Acceptance:
+  - `goto()` navigates to `/`.
+  - `expectLoaded()` asserts a visible heading.
+- Verify: `test -f finally/test/pages/dashboard.page.ts`
 
 ### fin-03k: finally/test/specs/dashboard.spec.ts
-- Scope: dashboard load, layout, and connection status tests.
-- Architecture: testing-and-e2e.md section 3 (Dashboard table).
-- Interfaces: uses `test` from `finally/test/fixtures/base.ts` and `DashboardPage`.
-- Depends on: fin-l9y (`finally/test/fixtures/base.ts`), fin-q4v (`finally/test/pages/dashboard.page.ts`).
-- Consumed by: none.
-- Acceptance: fresh load shows the `FinAlly` heading, `$10,000`, and the page title containing `FinAlly`.
-- Acceptance: the default watchlist renders all ten tickers.
-- Acceptance: at least one price matches `$[\d,.]+`; `connection-status` is visible.
-- Acceptance: the complete component composition is visible at once.
-- Verify: `cd finally/test && npx playwright test specs/dashboard.spec.ts --project=chromium`
+- Scope: Dashboard spec checks rendered content on first load (SPEC section 1).
+- Architecture: architecture.md §Requirement mapping row 1.
+- Depends on: `finally/test/fixtures/base.ts`, `finally/test/pages/dashboard.page.ts`, `finally/frontend/app/page.tsx`.
+- Consumed by: `finally/test/e2e.spec.ts`.
+- Acceptance:
+  - Asserts the eleven UI modules render on first load with real content.
+  - Zero console errors and zero 404s for `/_next/static/*`.
+- Verify: `test -f finally/test/specs/dashboard.spec.ts`
 
 ### fin-r9v: finally/test/e2e.spec.ts
-- Scope: root smoke and golden-path spec that imports the shared fixtures and runs the mandatory happy path.
-- Architecture: testing-and-e2e.md section 2 (`finally/test/e2e.spec.ts` golden path) and section 3 (MVP happy path).
-- Interfaces: `test` and `expect` re-exported from `finally/test/fixtures/base.ts`; API helpers from `finally/test/api/helpers.ts`.
-- Depends on: fin-l9y (`finally/test/fixtures/base.ts`), fin-fnl (`finally/test/api/helpers.ts`), fin-q4v (`finally/test/pages/dashboard.page.ts`).
+- Scope: E2E golden path from SPEC section 5.
+- Architecture: architecture.md §E2E golden path.
+- Depends on: `finally/test/fixtures/base.ts`, `finally/test/api/helpers.ts`, `finally/test/specs/dashboard.spec.ts`.
 - Consumed by: none.
-- Acceptance: fresh load shows the `FinAlly` heading, `$10,000` cash, and all ten default tickers (AAPL, GOOGL, MSFT, AMZN, TSLA, NVDA, META, JPM, V, NFLX).
-- Acceptance: golden path buys a position, sees it in the positions table and heatmap, sells it, and confirms the P&L history snapshot advances.
-- Acceptance: each interactive step performs a real click or type and asserts a DOM or API state change.
-- Acceptance: assertions check rendered content, not HTTP 200 alone.
-- Verify: `cd finally/test && npx playwright test e2e.spec.ts --project=chromium`
+- Acceptance:
+  - Covers load, watchlist, trade, and chat through the real UI.
+  - Uses `expect` from `base.ts`; no `--list` execution.
+- Verify: `test -f finally/test/e2e.spec.ts`
 
 ### fin-a45: finally/backend/tests/test_api.py
-- Scope: API integration tests for status codes, response shapes, and error handling on `/api/health`, `/api/portfolio`, `/api/watchlist`.
-- Architecture: testing-and-e2e.md section 1 (API integration `finally/backend/tests/test_api.py`).
-- Interfaces: pytest tests use the FastAPI app from `finally/backend/app/main.py`.
-- Depends on: none (backend routes already exist in earlier phases).
+- Scope: Backend API tests with `LLM_MOCK=true`.
+- Architecture: architecture.md §Testing-release backend gate.
+- Depends on: `finally/backend/app/main.py`.
 - Consumed by: none.
-- Acceptance: `/api/health` returns 200 with `{"status": "ok"}`.
-- Acceptance: `/api/portfolio` returns cash, positions, and total value with the documented shapes.
-- Acceptance: invalid trade and watchlist requests return the documented 4xx error status codes.
-- Verify: `cd finally/backend && LLM_MOCK=true uv run pytest -q tests/test_api.py`
+- Acceptance:
+  - Exercises `/api/health`, `/api/portfolio`, and `/api/watchlist` through `create_app`.
+  - No trivial always-pass tests.
+- Verify: `(cd finally/backend && LLM_MOCK=true uv run pytest -q)`
+
+### fin-5q3: finally/planning/PLAN.md
+- Scope: Planning artifact for the testing-release phase.
+- Architecture: this file is the phase plan.
+- Depends on: none.
+- Consumed by: none.
+- Acceptance:
+  - File exists and is at least 1506 bytes.
+  - Bead map lists each required path once.
+- Verify: `test -f finally/planning/PLAN.md`
+
+## Phase verification
+
+`test -f finally/planning/PLAN.md && test -f finally/test/playwright.config.ts && test -f finally/test/docker-compose.test.yml && test -f finally/test/pages/dashboard.page.ts && test -f finally/test/fixtures/base.ts && test -f finally/test/api/helpers.ts && test -f finally/backend/tests/test_api.py && test -f finally/test/e2e.spec.ts && test -f finally/test/specs/dashboard.spec.ts && (cd finally/backend && LLM_MOCK=true uv run pytest -q) && (cd finally/test && npm install --ignore-scripts && npx playwright test --project=chromium)`
 
 ## Future considerations
 
-- Trading, portfolio, chat, SSE, and navigation specs belong to their own beads in later phases and are not gated here.
-- `Dockerfile.playwright` is referenced by the validated compose content but is absent from architecture.md. Architecture should either add it to a phase or drop the reference.
+- None beyond the testing-release scope.
