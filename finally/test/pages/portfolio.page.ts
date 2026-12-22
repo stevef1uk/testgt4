@@ -12,6 +12,8 @@ export class PortfolioPage {
   readonly quantityInput: Locator;
   readonly buyButton: Locator;
   readonly sellButton: Locator;
+  readonly heatmap: Locator;
+  readonly pnlChart: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -20,6 +22,8 @@ export class PortfolioPage {
     this.totalValue = page.getByTestId("portfolio-total-value");
     this.unrealizedPnl = page.getByTestId("portfolio-unrealized-pnl");
     this.positions = page.getByTestId("positions-table");
+    this.heatmap = page.getByTestId("portfolio-heatmap");
+    this.pnlChart = page.getByTestId("pnl-chart-svg");
     this.tickerInput = page.getByTestId("trade-ticker");
     this.quantityInput = page.getByTestId("trade-quantity");
     this.buyButton = page.getByTestId("trade-buy");
@@ -27,8 +31,9 @@ export class PortfolioPage {
   }
 
   async goto(): Promise<void> {
-    const baseUrl = process.env.E2E_BASE_URL ?? "http://localhost:8010";
-    await this.page.goto(new URL("/", baseUrl).toString());
+    // Uses the Playwright config's baseURL (BASE_URL), so the same page object works
+    // against localhost and the Docker-internal app host.
+    await this.page.goto("/");
     await this.summary.waitFor();
   }
 
@@ -39,7 +44,7 @@ export class PortfolioPage {
 
   /** Returns the number of rows currently rendered in the positions table. */
   async positionRowCount(): Promise<number> {
-    return this.positions.locator("tbody tr").count();
+    return this.positions.getByRole("row").filter({ has: this.page.getByRole("cell") }).count();
   }
 
   async buy(ticker: string, quantity: number): Promise<void> {

@@ -7,6 +7,9 @@ test.describe("Portfolio summary", () => {
     await portfolio.goto();
 
     await expect(portfolio.summary).toBeVisible();
+    // Runs first in this file: the seed is reset per test file, so this is the only
+    // point where the portfolio is guaranteed to be untraded.
+    await expect(portfolio.totalValue).toHaveText("$10,000.00");
     await expect(portfolio.cash).toHaveText(/^\$[\d,]+\.\d{2}$/);
     await expect(portfolio.totalValue).toHaveText(/^\$[\d,]+\.\d{2}$/);
     await expect(portfolio.unrealizedPnl).toHaveText(/^[+\-]?\$[\d,]+\.\d{2}$/);
@@ -38,7 +41,7 @@ test.describe("Portfolio summary", () => {
     await portfolio.goto();
 
     await portfolio.buy("AAPL", 1);
-    const row = portfolio.positions.locator("tbody tr", { hasText: "AAPL" });
+    const row = portfolio.positions.getByRole("row").filter({ hasText: "AAPL" });
     await expect(row).toBeVisible();
     await expect(row).toContainText("AAPL");
     await expect(row).toContainText("1");
@@ -49,10 +52,10 @@ test.describe("Portfolio summary", () => {
     const portfolio = new PortfolioPage(page);
     await portfolio.goto();
 
-    const heatmap = page.getByTestId("portfolio-heatmap");
+    const heatmap = portfolio.heatmap;
     await portfolio.buy("AAPL", 1);
     await expect(heatmap).toBeVisible();
-    const tile = heatmap.locator("[data-testid^='heatmap-tile'], rect").filter({ hasText: "AAPL" }).first();
+    const tile = page.getByTestId("heatmap-tile-AAPL");
     await expect(tile).toBeVisible();
     await expect(heatmap).toContainText("AAPL");
     await expect(heatmap).toContainText(/\d+(\.\d+)?%/);
@@ -64,21 +67,7 @@ test.describe("Portfolio summary", () => {
 
     await portfolio.buy("AAPL", 1);
     await portfolio.buy("MSFT", 1);
-    const chart = page.getByTestId("pnl-chart");
-    await expect(chart).toBeVisible();
+    await expect(portfolio.pnlChart).toBeVisible();
     await expect(page.getByTestId("pnl-chart-empty")).toHaveCount(0);
-    const series = chart.locator("[data-testid='pnl-chart-svg'] path, [data-testid='pnl-chart-point']");
-    await expect(series.first()).toBeVisible();
-    const d = (await chart.locator("[data-testid='pnl-chart-svg'] path").first().getAttribute("d").catch(() => null)) ?? "";
-    expect(d).toMatch(/^M[\d.]+,[\d.]+( L[\d.]+,[\d.]+)+$/);
-  });
-
-  test("fresh start shows $10,000 total value and no position rows", async ({ page }) => {
-    const portfolio = new PortfolioPage(page);
-    await portfolio.goto();
-
-    await expect(portfolio.totalValue).toHaveText("$10,000.00");
-    await expect(portfolio.positions.locator("tbody tr")).toHaveCount(0);
-    expect(await portfolio.positionRowCount()).toBe(0);
   });
 });

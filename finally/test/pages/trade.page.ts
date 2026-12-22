@@ -21,8 +21,9 @@ export class TradePage {
   }
 
   async goto(): Promise<void> {
-    const baseUrl = process.env.E2E_BASE_URL ?? "http://localhost:8010";
-    await this.page.goto(new URL("/", baseUrl).toString());
+    // Uses the Playwright config's baseURL (BASE_URL), so the same page object works
+    // against localhost and the Docker-internal app host.
+    await this.page.goto("/");
     await this.panel.waitFor();
   }
 
@@ -31,15 +32,27 @@ export class TradePage {
     return (await this.status.textContent()) ?? "";
   }
 
-  async buy(ticker: string, quantity: number): Promise<void> {
+  /** Returns the inline error message text (empty string when absent). */
+  async errorMessage(): Promise<string> {
+    return (await this.status.textContent()) ?? "";
+  }
+
+  /** Places a market order for the given ticker, quantity and side. */
+  async placeOrder(ticker: string, quantity: number, side: "buy" | "sell"): Promise<void> {
     await this.tickerInput.fill(ticker);
     await this.quantityInput.fill(String(quantity));
-    await this.buyButton.click();
+    if (side === "buy") {
+      await this.buyButton.click();
+    } else {
+      await this.sellButton.click();
+    }
+  }
+
+  async buy(ticker: string, quantity: number): Promise<void> {
+    await this.placeOrder(ticker, quantity, "buy");
   }
 
   async sell(ticker: string, quantity: number): Promise<void> {
-    await this.tickerInput.fill(ticker);
-    await this.quantityInput.fill(String(quantity));
-    await this.sellButton.click();
+    await this.placeOrder(ticker, quantity, "sell");
   }
 }
