@@ -164,7 +164,7 @@
           "finally/backend/tests/test_market.py",
           "finally/backend/uv.lock"
         ],
-        "qa_verify_command": "test -f finally/backend/app/market/__init__.py && test -f finally/backend/app/market/base.py && test -f finally/backend/app/market/simulator.py && test -f finally/backend/app/market/massive_client.py && test -f finally/backend/app/market/cache.py && test -f finally/backend/app/market/stream.py && test -f finally/backend/app/market/poller.py && test -f finally/backend/tests/test_market.py && test -f finally/backend/uv.lock && test -f finally/backend/app/api/routes_stream.py && (cd finally/backend && uv run pytest tests/test_market.py -q)",
+        "qa_verify_command": "test -f finally/backend/app/market/__init__.py && test -f finally/backend/app/market/base.py && test -f finally/backend/app/market/simulator.py && test -f finally/backend/app/market/massive_client.py && test -f finally/backend/app/market/cache.py && test -f finally/backend/app/market/stream.py && test -f finally/backend/app/market/poller.py && test -f finally/backend/tests/test_market.py && test -f finally/backend/uv.lock && test -f finally/backend/app/api/routes_stream.py && grep -q \"routes_stream\" finally/backend/app/api/__init__.py && (cd finally/backend && uv run pytest tests/test_market.py -q)",
         "depends_on": [
           "project-foundation-support"
         ],
@@ -331,15 +331,21 @@
         "depends_on": [
           "application-polish"
         ],
-        "spec_focus": "Testing & Release"
+        "spec_focus": "Testing & Release",
+        "file_dependencies": {
+          "finally/test/e2e.spec.ts": [
+            "finally/test/fixtures/base.ts",
+            "finally/test/api/helpers.ts"
+          ],
+          "finally/test/specs/dashboard.spec.ts": [
+            "finally/test/package.json"
+          ]
+        }
       }
     ],
     "explicit_delivery_contract": true,
     "active_phase_id": "project-foundation",
     "rewound_from_phase_id": "database-portfolio-engine",
-    "completed_phase_ids": [
-      "core-market-infrastructure"
-    ],
     "spec_summary": "",
     "min_architecture_bytes": 3200,
     "min_plan_bytes": 800,
