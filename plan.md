@@ -1,136 +1,99 @@
-# Implementation plan: project-foundation
+# Implementation plan — project-foundation
 
-Active phase: `project-foundation` (Project Foundation). Scope is the 10 `required_files` for this phase only. Later-phase files (routes, db, market, llm, Dockerfile, schema) are out of scope here.
+Active phase: project-foundation. Only the 10 paths in required_files are in scope. Later phases get their own beads.
 
-Bead IDs below come from `bd list --status=open --flat --limit=0 in this session. No beads were created or deleted during this rework.
-
-## Execution order
-
-Unresolved work first, with dependency edges respected: `fin-la1` (open), then `fin-3h5` (layout, in progress), then `fin-rw1` (page, open), since `fin-rw1` depends on `fin-3h5`. The remaining beads are verified on disk and follow.
-
-1. `fin-la1` — `finally/frontend/next.config.js` (open)
-2. `fin-3h5` — `finally/frontend/app/layout.tsx` (in progress; prerequisite of `fin-rw1`)
-3. `fin-rw1` — `finally/frontend/app/page.tsx` (open; depends on `fin-3h5`)
-4. Remaining beads (`fin-ahu`, `fin-912`, `fin-m7b`, `fin-lbx`, `fin-air`, `fin-2dq`, `fin-0k0`) are verified on disk and follow.
-
-## Bead map
+## Bead map (execution order: unresolved work first)
 
 ### fin-la1: finally/frontend/next.config.js
-- Scope: Next.js config with `output: 'export'` so `npm run build` writes a static export to `finally/frontend/out/`.
-- Architecture: static export is required so FastAPI serves `finally/frontend/out/index.html` at `GET /`.
-- Interfaces: CommonJS module exporting the Next config object with `output: 'export'`.
-- Depends on: `finally/frontend/package.json` (fin-2dq) for the Next.js dependency.
-- Consumed by: `finally/frontend/app/page.tsx` build; `finally/backend/app/main.py` (reads the `out/` directory via `FRONTEND_OUT_DIR`).
-- Acceptance:
-  - `output` is exactly `'export'`.
-  - `npm run build` produces `finally/frontend/out/index.html`.
-- Verify: `(cd finally/frontend && npm run build) && test -f finally/frontend/out/index.html`
-
-### fin-3h5: finally/frontend/app/layout.tsx
-- Scope: root App Router layout: `<html>`/`<body>`, imports `./globals.css`, sets page title `FinAlly`.
-- Architecture: required file of project-foundation.
-- Interfaces: default export `RootLayout({children})`.
-- Depends on: `finally/frontend/app/globals.css` (fin-air), `finally/frontend/package.json` (fin-2dq), `finally/frontend/tsconfig.json` (fin-0k0).
-- Consumed by: `finally/frontend/app/page.tsx` (fin-rw1).
-- Acceptance:
-  - Imports `./globals.css`.
-  - Renders `children` inside `<body>`.
-  - Build passes.
-- Verify: `(cd finally/frontend && npm run build)`
+- Scope: Next.js config with `output: 'export'` so `npm run build` writes finally/frontend/out/index.html.
+- Architecture: frontend static-export setup in architecture.md, project-foundation section.
+- Interfaces: default export of the Next config object; `output` set to `'export'`.
+- Depends on: <none>
+- Consumed by: finally/frontend/app/page.tsx, finally/frontend/app/layout.tsx
+- Acceptance: config sets output to 'export'; no server-only options; build gate `npm run build` succeeds in finally/frontend.
+- Verify: cd finally/frontend && npm run build
 
 ### fin-rw1: finally/frontend/app/page.tsx
-- Scope: Next.js skeleton home page. Renders a root `<main>` with the `FinAlly` heading. Later phase (`application-polish`) replaces it to mount all eleven UI modules; do not mount component modules here.
-- Architecture: `finally/frontend/app/page.tsx` is a required file of project-foundation (see architecture.md Requirements, shared-file note).
-- Interfaces: default export `Home` page component, no props.
-- Depends on: `finally/frontend/app/layout.tsx` (fin-3h5), which must be implemented first.
-- Consumed by: `finally/frontend/next.config.js` build output (static export); `finally/Dockerfile` in project-foundation-support (COPY of frontend directory).
-- Acceptance:
-  - Renders without runtime error under `next build`.
-  - Contains the `FinAlly` heading text.
-  - Imports nothing from later-phase components.
-- Verify: `(cd finally/frontend && npm install --ignore-scripts) && (cd finally/frontend && npm run build)`
+- Scope: skeleton home page rendering the FinAlly heading. No later-phase component imports.
+- Architecture: project-foundation skeleton page in architecture.md.
+- Interfaces: default export page component rendering a heading element with text FinAlly.
+- Depends on: finally/frontend/app/layout.tsx, finally/frontend/next.config.js
+- Consumed by: finally/frontend/out/index.html (static export)
+- Acceptance: built export HTML contains the text FinAlly inside a heading element; no imports of components from later phases.
+- Verify: cd finally/frontend && npm run build && grep -q FinAlly out/index.html
 
-### fin-ahu: finally/backend/pyproject.toml
-- Scope: uv project metadata. Declares `fastapi` and `uvicorn` as runtime dependencies. `pytest` and `httpx` as dev dependencies.
-- Architecture: `finally/backend/pyproject.toml` is required; `uv sync` generates `finally/backend/uv.lock`.
-- Interfaces: `[project]` name `finally-backend`, `requires-python >= 3.12`.
-- Depends on: none.
-- Consumed by: `finally/backend/app/main.py` (imports fastapi), `finally/backend/tests/test_health.py` (uses httpx TestClient).
-- Acceptance:
-  - `uv sync` succeeds.
-  - Declares fastapi, uvicorn, pytest, httpx.
-- Verify: `(cd finally/backend && uv sync && uv run python -c "import app.main")`
-
-### fin-912: finally/backend/app/api/__init__.py
-- Scope: defines `router` (`APIRouter`) with `GET /api/health` returning `{"status": "ok"}`.
-- Architecture: in project-foundation this file must NOT import `app.api.routes_stream` or any later-phase module.
-- Interfaces: `router: APIRouter`; `health() -> dict` at `GET /api/health`.
-- Depends on: none (fastapi only).
-- Consumed by: `finally/backend/app/main.py` (includes `router`).
-- Acceptance:
-  - `GET /api/health` returns HTTP 200 with JSON `{"status": "ok"}`.
-  - File contains no `routes_stream` import.
-- Verify: `(cd finally/backend && uv run pytest tests/test_health.py -q)`
-
-### fin-m7b: finally/backend/app/main.py
-- Scope: `create_app(...) -> FastAPI` and module-level `app = create_app()`. Includes `router` from `app.api`. Mounts the static export from `FRONTEND_OUT_DIR` or `parents[2] / "frontend" / "out"`.
-- Architecture: `GET /` serves `index.html` when present; returns HTTP 503 with a diagnostic body when missing (never a placeholder page).
-- Interfaces: `def create_app(...) -> FastAPI`; `app: FastAPI`.
-- Depends on: `finally/backend/app/api/__init__.py` (fin-912), `finally/backend/pyproject.toml` (fin-ahu).
-- Consumed by: `finally/backend/tests/test_health.py` (imports `app.main`); the Dockerfile ENTRYPOINT `app.main:app`.
-- Acceptance:
-  - Imports no `app.db` or `app.market` module in this phase.
-  - `GET /` returns 503 with a diagnostic body when `index.html` is missing.
-  - `GET /` serves the export when `index.html` exists.
-- Verify: `(cd finally/backend && uv run python -c "import app.main")`
-
-### fin-lbx: finally/backend/tests/test_health.py
-- Scope: pytest tests with `fastapi.testclient.TestClient` against `app.main.app`.
-- Architecture: test file listed in `required_files`; covers `/api/health` and the `GET /` 503 diagnostic.
-- Interfaces: test functions `test_health_ok`, `test_root_503_without_export`.
-- Depends on: `finally/backend/app/main.py` (fin-m7b), `finally/backend/app/api/__init__.py` (fin-912).
-- Consumed by: phase gate `uv run pytest tests/test_health.py -q`.
-- Acceptance:
-  - `test_health_ok` asserts status 200 and body `{"status": "ok"}`.
-  - `test_root_503_without_export` asserts status 503 when the export directory is absent.
-- Verify: `(cd finally/backend && uv run pytest tests/test_health.py -q)`
+### fin-3h5: finally/frontend/app/layout.tsx
+- Scope: root layout wrapping children, importing globals.css.
+- Architecture: project-foundation root layout in architecture.md.
+- Interfaces: default export layout component taking children.
+- Depends on: finally/frontend/app/globals.css
+- Consumed by: finally/frontend/app/page.tsx
+- Acceptance: layout renders children; imports app/globals.css; builds under npm run build.
+- Verify: cd finally/frontend && npm run build
 
 ### fin-air: finally/frontend/app/globals.css
-- Scope: plain global CSS for the skeleton (body background, font family). Tailwind is NOT imported here; application-polish adds it.
-- Architecture: required file of project-foundation.
-- Interfaces: none (global stylesheet).
-- Depends on: none.
-- Consumed by: `finally/frontend/app/layout.tsx` (fin-3h5).
-- Acceptance:
-  - File exists and is non-empty.
-  - Contains no `@import "tailwindcss"`.
-- Verify: `(cd finally/frontend && npm run build)`
+- Scope: minimal global stylesheet for the skeleton.
+- Architecture: project-foundation styles in architecture.md.
+- Interfaces: none (stylesheet).
+- Depends on: <none>
+- Consumed by: finally/frontend/app/layout.tsx
+- Acceptance: file exists with valid CSS; no later-phase polish rules.
+- Verify: test -f finally/frontend/app/globals.css
 
 ### fin-2dq: finally/frontend/package.json
-- Scope: Next.js and React dependencies, `build` script `next build`. Tailwind is declared in application-polish, not here.
-- Architecture: required file of project-foundation.
-- Interfaces: scripts `build`, `dev`, `start`.
-- Depends on: none.
-- Consumed by: `finally/frontend/next.config.js` (fin-la1), `finally/frontend/tsconfig.json` (fin-0k0), Dockerfile frontend-builder stage.
-- Acceptance:
-  - `npm install --ignore-scripts` succeeds.
-  - `npm run build` succeeds.
-- Verify: `(cd finally/frontend && npm install --ignore-scripts) && (cd finally/frontend && npm run build)`
+- Scope: Next.js and React dependencies and build/dev scripts.
+- Architecture: frontend package manifest in architecture.md.
+- Interfaces: scripts `build` and `dev`; dependencies next, react, react-dom.
+- Depends on: <none>
+- Consumed by: finally/frontend/tsconfig.json, finally/frontend/next.config.js
+- Acceptance: npm install --ignore-scripts succeeds; `npm run build` script defined.
+- Verify: cd finally/frontend && npm install --ignore-scripts && npm run build
 
 ### fin-0k0: finally/frontend/tsconfig.json
-- Scope: TypeScript config for Next.js app router (`strict: true`, `jsx: preserve`, include `app/**`).
-- Architecture: required file of project-foundation.
-- Interfaces: compiler options only.
-- Depends on: `finally/frontend/package.json` (fin-2dq).
-- Consumed by: `finally/frontend/app/layout.tsx` (fin-3h5), `finally/frontend/app/page.tsx` (fin-rw1).
-- Acceptance:
-  - `npm run build` type-checks `app/layout.tsx` and `app/page.tsx` without errors.
-- Verify: `(cd finally/frontend && npm run build)`
+- Scope: TypeScript config for the Next.js app.
+- Architecture: frontend TypeScript config in architecture.md.
+- Interfaces: none (config).
+- Depends on: finally/frontend/package.json
+- Consumed by: finally/frontend/app/layout.tsx, finally/frontend/app/page.tsx
+- Acceptance: file is valid JSON; compiler accepts the app/ directory.
+- Verify: cd finally/frontend && npm run build
 
-## Phase gate (full required_files verification)
+### fin-ahu: finally/backend/pyproject.toml
+- Scope: uv project metadata for FastAPI backend.
+- Architecture: backend project file in architecture.md.
+- Interfaces: package `app`; dependency fastapi; pytest in dev group.
+- Depends on: <none>
+- Consumed by: finally/backend/app/main.py, finally/backend/tests/test_health.py
+- Acceptance: `uv sync` succeeds in finally/backend.
+- Verify: cd finally/backend && uv sync
 
-`test -f finally/backend/pyproject.toml && test -f finally/backend/app/main.py && test -f finally/backend/app/api/__init__.py && test -f finally/backend/tests/test_health.py && test -f finally/frontend/package.json && test -f finally/frontend/tsconfig.json && test -f finally/frontend/next.config.js && test -f finally/frontend/app/layout.tsx && test -f finally/frontend/app/page.tsx && test -f finally/frontend/app/globals.css && (cd finally/backend && uv sync && uv run python -c "import app.main") && (cd finally/backend && uv run pytest tests/test_health.py -q) && (cd finally/frontend && npm install --ignore-scripts) && (cd finally/frontend && npm run build)`
+### fin-912: finally/backend/app/api/__init__.py
+- Scope: package marker for API routes in this phase.
+- Architecture: backend API package in architecture.md.
+- Interfaces: empty package init (no routes beyond health in this phase).
+- Depends on: <none>
+- Consumed by: finally/backend/app/main.py
+- Acceptance: module imports cleanly under uv run python -c "import app.main".
+- Verify: cd finally/backend && uv run python -c "import app.api"
+
+### fin-m7b: finally/backend/app/main.py
+- Scope: create_app factory; GET /api/health returns {"status": "ok"}; GET / serves finally/frontend/out/index.html or returns 503 with a diagnostic naming index.html.
+- Architecture: create_app and static-serving section in architecture.md.
+- Interfaces: create_app() -> FastAPI; route GET /api/health; route GET / (static index or 503).
+- Depends on: finally/backend/app/api/__init__.py, finally/backend/pyproject.toml
+- Consumed by: finally/backend/tests/test_health.py
+- Acceptance: importing app.main imports no app.db or app.market module; 503 body is not an HTML placeholder.
+- Verify: cd finally/backend && uv run python -c "import app.main"
+
+### fin-lbx: finally/backend/tests/test_health.py
+- Scope: unit tests for health route, static index serving, 503 diagnostic, and no app.db/app.market import in app.main.
+- Architecture: test_health.py in architecture.md, project-foundation test section.
+- Interfaces: uses create_app from app.main; sets FRONTEND_OUT_DIR per test.
+- Depends on: finally/backend/app/main.py
+- Consumed by: none
+- Acceptance: GET /api/health returns 200 and {"status": "ok"}; GET / returns 200 with exact index.html bytes when present; returns 503 naming index.html when missing.
+- Verify: cd finally/backend && uv run pytest tests/test_health.py -q
+- Note: bead is closed; the file exists on disk. Keep this bead as the owner. Do not reopen unless the file is missing or stubbed.
 
 ## Future considerations
-
-- Later phases own `finally/backend/app/db/*`, `finally/backend/app/market/*`, routes, and LLM modules. They are not planned here.
+- Later phases add routes, DB, and market modules with their own beads. None are in scope here.
