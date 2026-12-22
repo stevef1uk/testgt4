@@ -41,13 +41,6 @@
     },
     {
       "stack": "python",
-      "rule": "QA lesson: {\"summary\":\"Stage 1: the required verification command passed (254 backend tests and 35 Chromium tests), but the Docker Compos...",
-      "source": "qa_rework",
-      "hits": 1,
-      "updated_at": "2026-12-22T16:00:22Z"
-    },
-    {
-      "stack": "python",
       "rule": "QA lesson: {\"summary\":\"Stage 1: the Docker Compose E2E harness cannot run Playwright",
       "source": "qa_rework",
       "hits": 1,
@@ -59,6 +52,13 @@
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-12-22T21:37:58Z"
+    },
+    {
+      "stack": "python",
+      "rule": "QA lesson: rewound active phase testing-release → watchlist-market-ui for cited earlier-phase provider gap in finally/test/package.json",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-12-22T21:42:32Z"
     }
   ]
 }
