@@ -17,7 +17,7 @@ export function Header({ totalValue, cashBalance, connected }: HeaderProps) {
       data-testid="header"
       className="flex items-center justify-between border-b border-gray-800 bg-gray-900 px-6 py-3 text-gray-100"
     >
-      <div className="text-lg font-semibold tracking-wide">FinAlly</div>
+      <h1 className="text-lg font-semibold tracking-wide">FinAlly</h1>
       <div className="flex items-center gap-6 text-sm">
         <div>
           <span className="text-gray-400">Portfolio </span>

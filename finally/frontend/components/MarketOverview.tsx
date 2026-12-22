@@ -27,7 +27,11 @@ function directionClass(direction: MarketQuote["direction"]): string {
 
 export function MarketOverview({ quotes, selectedTicker, onSelect }: MarketOverviewProps) {
   return (
-    <section data-testid="market-overview" className="grid grid-cols-2 gap-2 p-2 md:grid-cols-4">
+    <section
+      aria-label="Market overview"
+      data-testid="market-overview"
+      className="grid grid-cols-2 gap-2 p-2 md:grid-cols-4"
+    >
       {quotes.map((quote) => {
         const selected = quote.ticker === selectedTicker;
         return (
@@ -42,7 +46,7 @@ export function MarketOverview({ quotes, selectedTicker, onSelect }: MarketOverv
           >
             <div className="text-sm font-semibold text-gray-100">{quote.ticker}</div>
             <div className={`text-lg ${directionClass(quote.direction)}`}>
-              {priceFormat.format(quote.price)}
+              {"$" + priceFormat.format(quote.price)}
             </div>
             <div className={`text-xs ${directionClass(quote.direction)}`}>
               {quote.change >= 0 ? "+" : ""}

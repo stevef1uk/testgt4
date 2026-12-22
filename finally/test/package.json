@@ -4,8 +4,8 @@
   "private": true,
   "description": "Playwright end-to-end test suite",
   "scripts": {
-    "test": "npx playwright test --project=chromium",
-    "test:e2e": "npx playwright test --project=chromium"
+    "test": "npx playwright test",
+    "test:e2e": "npx playwright test"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.0"

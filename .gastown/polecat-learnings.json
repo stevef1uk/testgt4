@@ -40,14 +40,6 @@
       "updated_at": "2026-11-27T05:39:56Z"
     },
     {
-      "stack": "typescript",
-      "rule": "Avoid in layout.tsx: ModuleNotFoundError: No module named 'app.api.routes_stream'",
-      "source": "verify_fix",
-      "bead_path": "finally/frontend/app/layout.tsx",
-      "hits": 1,
-      "updated_at": "2026-12-22T07:46:24Z"
-    },
-    {
       "stack": "python",
       "rule": "QA lesson: {\"summary\":\"Stage 1 failed: the foundation entry point includes market startup wiring that the phase specification defers to c...",
       "source": "qa_rework",
@@ -60,6 +52,13 @@
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-12-22T08:50:49Z"
+    },
+    {
+      "stack": "python",
+      "rule": "QA lesson: {\"summary\":\"Stage 1 — Spec compliance failures: active UI components omit required semantics and watchlist behavior, and the...",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-12-22T08:55:34Z"
     }
   ]
 }

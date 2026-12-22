@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 export interface WatchlistRow {
   ticker: string;
@@ -27,8 +27,37 @@ function directionClass(direction: WatchlistRow["direction"]): string {
   return "text-gray-300";
 }
 
+function sparkPoints(values: number[]): string {
+  if (values.length < 2) return "0,10 60,10";
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || 1;
+  return values
+    .map((v, i) => `${((i * 60) / (values.length - 1)).toFixed(2)},${(18 - ((v - min) / span) * 16 + 1).toFixed(2)}`)
+    .join(" ");
+}
+
 export function Watchlist({ rows, selectedTicker, onSelect, onAdd, onRemove }: WatchlistProps) {
   const [draft, setDraft] = useState("");
+  const [flash, setFlash] = useState<Record<string, "up" | "down">>({});
+  const prevPrices = useRef<Record<string, number>>({});
+  const history = useRef<Record<string, number[]>>({});
+
+  useEffect(() => {
+    const nextFlash: Record<string, "up" | "down"> = {};
+    for (const row of rows) {
+      const prev = prevPrices.current[row.ticker];
+      if (prev !== undefined && prev !== row.price) {
+        nextFlash[row.ticker] = row.price > prev ? "up" : "down";
+      }
+      prevPrices.current[row.ticker] = row.price;
+      const h = history.current[row.ticker] ?? [];
+      history.current[row.ticker] = [...h, row.price].slice(-30);
+    }
+    if (Object.keys(nextFlash).length > 0) {
+      setFlash((f) => ({ ...f, ...nextFlash }));
+    }
+  }, [rows]);
 
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -39,7 +68,7 @@ export function Watchlist({ rows, selectedTicker, onSelect, onAdd, onRemove }: W
   };
 
   return (
-    <div data-testid="watchlist" className="flex flex-col gap-2 p-2">
+    <div aria-label="Watchlist" data-testid="watchlist" className="flex flex-col gap-2 p-2">
       <form onSubmit={submit} className="flex gap-2">
         <input
           aria-label="Add ticker"
@@ -76,7 +105,32 @@ export function Watchlist({ rows, selectedTicker, onSelect, onAdd, onRemove }: W
                 {row.ticker}
               </button>
               <div className="flex items-center gap-3">
-                <span className={directionClass(row.direction)}>{priceFormat.format(row.price)}</span>
+                <span
+                  className={
+                    flash[row.ticker] === "up"
+                      ? "text-green-400"
+                      : flash[row.ticker] === "down"
+                        ? "text-red-400"
+                        : directionClass(row.direction)
+                  }
+                >
+                  {"$" + priceFormat.format(row.price)}
+                </span>
+                <svg
+                  role="img"
+                  aria-label={`${row.ticker} sparkline`}
+                  width="60"
+                  height="20"
+                  viewBox="0 0 60 20"
+                >
+                  <polyline
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.5}
+                    points={sparkPoints(history.current[row.ticker] ?? [row.price])}
+                    className={directionClass(row.direction)}
+                  />
+                </svg>
                 <span className={`text-xs ${directionClass(row.direction)}`}>
                   {row.change_percent.toFixed(2)}%
                 </span>
