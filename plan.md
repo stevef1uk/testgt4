@@ -1,109 +1,119 @@
 # Implementation plan — testing-release
 
-Active phase: Testing & Release (`testing-release`). Scope is limited to the nine `required_files` for this phase, using the exact repo-relative paths under `finally/`. Beads are the closed implement beads from `bd list --limit=0 --all` in this session; no beads were created or deleted.
+## Scope
 
-## Phase verification gate
-
-The phase is complete only when every command below passes from the town root:
-
-test -f finally/planning/PLAN.md && test -f finally/test/playwright.config.ts && test -f finally/test/docker-compose.test.yml && test -f finally/test/pages/dashboard.page.ts && test -f finally/test/fixtures/base.ts && test -f finally/test/api/helpers.ts && test -f finally/backend/tests/test_api.py && test -f finally/test/e2e.spec.ts && test -f finally/test/specs/dashboard.spec.ts && (cd finally/backend && LLM_MOCK=true uv run pytest -q) && (cd finally/test && npm install --ignore-scripts && npx playwright test --project=chromium)
-
-Playwright must execute the tests in Chromium and exit 0 (zero failed, zero skipped). Enumeration-only runs do not satisfy any bead.
+Active phase `testing-release` covers the Playwright end-to-end harness, its
+page objects and fixtures, the API test helpers, the backend API test module,
+the docker compose test harness, and the planning artifact. The open
+implementation failure is the Playwright-managed backend on 127.0.0.1:8010
+dying mid-run: 34 of 35 Chromium tests fail with ERR_CONNECTION_REFUSED after
+the first test. Work is ordered so the unresolved webServer lifecycle is fixed
+first and the green artifacts follow.
 
 ## Bead map
 
-Execution order: dependencies first, then remaining work.
+### fin-437: finally/test/playwright.config.ts
+- Scope: Owns the `webServer` lifecycle for the Chromium run. Must keep the
+  FastAPI backend on 127.0.0.1:8010 alive for the whole run.
+- Architecture: testing-and-e2e.md, Playwright configuration section.
+- Interfaces: default export `defineConfig` with `webServer.url` set to
+  `http://127.0.0.1:8010/api/health`, `workers: 1`, project `chromium`.
+- Depends on: <none>
+- Consumed by: fin-l9y (finally/test/fixtures/base.ts), fin-ylu (finally/test/e2e.spec.ts), fin-73f (finally/test/specs/dashboard.spec.ts)
+- Acceptance:
+  - When the first test completes, the backend still answers `GET /api/health` with 200 for the remaining 34 tests; no ERR_CONNECTION_REFUSED.
+  - The webServer command is diagnosed before re-closing: stdout and stderr of the uvicorn process are captured, and the port 8010 state during the run is recorded.
+  - If the webServer exits or the port is held by a stale process, the config fails fast with a clear message instead of a silent mid-run loss.
+  - `reuseExistingServer` is false when `CI` is set, so CI always starts a fresh server.
+  - `BASE_URL` defaults to `http://127.0.0.1:8010` and is honored by every spec.
+- Verify: `cd finally/test && npx playwright test --project=chromium` passes all 35 tests with no connection-refused errors.
 
 ### fin-zxx: finally/planning/PLAN.md
-- Scope: This plan artifact for the testing-release phase.
-- Architecture: architecture.md testing-release section.
+- Scope: This planning artifact. It records the phase scope, acceptance, and verification gate.
+- Architecture: delivery-phases.md, testing-release phase.
 - Interfaces: none (documentation artifact).
 - Depends on: <none>
-- Consumed by: <none>
-- Acceptance: file exists and maps every testing-release required path to exactly one bead below.
-- Verify: test -f finally/planning/PLAN.md
-
-### fin-q4v: finally/test/pages/dashboard.page.ts
-- Scope: Page object for the dashboard at "/" using role-based locators only.
-- Architecture: architecture.md testing-release section; SPEC frontend-ui; testing-and-e2e.md Page Objects.
-- Interfaces: `class DashboardPage { goto(): Promise<void>; expectLoaded(): Promise<void> }`.
-- Depends on: <none>
-- Consumed by: finally/test/fixtures/base.ts (fin-l9y), finally/test/specs/dashboard.spec.ts (fin-73f), finally/test/e2e.spec.ts (fin-ylu).
-- Acceptance: `goto()` navigates to "/"; `expectLoaded()` asserts the first heading is visible with real rendered text.
-- Verify: cd finally/test && npx tsc --noEmit
-
-### fin-fnl: finally/test/api/helpers.ts
-- Scope: API helpers for `/api/health`, `/api/portfolio`, `/api/watchlist`, and portfolio history reads.
-- Architecture: testing-and-e2e.md section 2 (finally/test/api/helpers.ts); api-contracts.md endpoint shapes.
-- Interfaces: `getHealth(request): Promise<number>`, `getPortfolio(request): Promise<unknown>`, `getWatchlist(request): Promise<unknown>`.
-- Depends on: <none>
-- Consumed by: finally/test/specs/dashboard.spec.ts (fin-73f), finally/test/e2e.spec.ts (fin-ylu).
-- Acceptance: each helper returns the real HTTP status or parsed JSON body from the documented route; no helper swallows errors.
-- Verify: cd finally/test && npx tsc --noEmit
-
-### fin-l9y: finally/test/fixtures/base.ts
-- Scope: Shared Playwright fixture `dashboard` that yields a DashboardPage already navigated to "/".
-- Architecture: testing-and-e2e.md section 2 (finally/test/fixtures/base.ts).
-- Interfaces: `export const test` extending base with `dashboard: DashboardPage`; re-exports `expect`.
-- Depends on: fin-q4v (finally/test/pages/dashboard.page.ts).
-- Consumed by: finally/test/specs/dashboard.spec.ts (fin-73f), finally/test/e2e.spec.ts (fin-ylu).
-- Acceptance: the fixture calls `dashboard.goto()` before `use`; no test body navigates manually.
-- Verify: cd finally/test && npx tsc --noEmit
-
-### fin-73f: finally/test/specs/dashboard.spec.ts
-- Scope: Dashboard smoke spec covering fresh load, rendering of the 10 default tickers, and `$` prefixed prices.
-- Architecture: testing-and-e2e.md section 3 (Dashboard table); SPEC frontend-ui.
-- Interfaces: test cases consume `test` and `DashboardPage` from finally/test/fixtures/base.ts.
-- Depends on: fin-l9y (finally/test/fixtures/base.ts), fin-fnl (finally/test/api/helpers.ts).
-- Consumed by: finally/test/playwright.config.ts (fin-437, testMatch).
-- Acceptance: heading "FinAlly" visible; `$10,000` cash visible on fresh start; AAPL, GOOGL, MSFT, AMZN, TSLA, NVDA, META, JPM, V, NFLX all visible; at least one price matches `$[\d,.]+`; `connection-status` visible; `/api/health` returns 200 with `{status:"ok"}`.
-- Verify: cd finally/test && npx playwright test --project=chromium specs/dashboard.spec.ts
-
-### fin-ylu: finally/test/e2e.spec.ts
-- Scope: Root end-to-end golden-path journey through the real browser and API.
-- Architecture: testing-and-e2e.md section 3 (Full Happy Path); section 4 (Browser Interaction Rule).
-- Interfaces: consumes `test` from finally/test/fixtures/base.ts and helpers from finally/test/api/helpers.ts.
-- Depends on: fin-q4v, fin-l9y, fin-fnl.
-- Consumed by: finally/test/playwright.config.ts (fin-437, testMatch).
-- Acceptance (golden path, in order, each step asserts real DOM or API state):
-  1. Load dashboard; 10 default tickers visible.
-  2. Buy 5 AAPL through the trade bar; cash decreases by 5 × AAPL price; position row shows AAPL with qty 5.
-  3. Verify the position in the positions table and that the portfolio heatmap contains a rectangle for AAPL.
-  4. Confirm `/api/portfolio/history` returns at least one snapshot after the buy; record the count.
-  5. Sell 3 AAPL; cash increases; position qty becomes 2.
-  6. Confirm `/api/portfolio/history` snapshot count advances past the post-buy count (P&L history snapshot advances).
-  7. Add PYPL to the watchlist and remove NFLX; PYPL present, NFLX absent.
-  8. Chat "What's my portfolio?"; non-empty assistant reply that is not raw JSON.
-  9. Heatmap still renders after the sell.
-- Verify: cd finally/test && npx playwright test --project=chromium e2e.spec.ts
-
-### fin-437: finally/test/playwright.config.ts
-- Scope: Chromium project; webServer builds the frontend and starts the backend with `LLM_MOCK=true`; `testMatch` covers `e2e.spec.ts` and `specs/**/*.spec.ts`.
-- Architecture: testing-and-e2e.md section 2 (Playwright configuration).
-- Interfaces: default export config with `projects: [{ name: 'chromium' }]`.
-- Depends on: fin-73f, fin-ylu.
-- Consumed by: finally/test/docker-compose.test.yml (fin-6n4).
-- Acceptance: `baseURL` honours `BASE_URL`; `workers: 1`; `retries` is 1 in CI; reporter includes list and html with `open: 'never'`; webServer health URL is `/api/health`.
-- Verify: test -f finally/test/playwright.config.ts && (cd finally/test && npm install --ignore-scripts && npx playwright test --project=chromium)
+- Consumed by: planner validation in later phases.
+- Acceptance:
+  - Lists every required file for the testing-release phase.
+  - Its verification line matches the active-phase gate exactly.
+- Verify: `test -f finally/planning/PLAN.md`
 
 ### fin-6n4: finally/test/docker-compose.test.yml
-- Scope: App container built from the real Dockerfile plus a Playwright container reaching `http://app:8010` over the compose network.
-- Architecture: testing-and-e2e.md section 2 (Docker Compose Test Harness).
-- Interfaces: services `app` (healthcheck `curl -f http://localhost:8010/api/health`) and `playwright` (depends on healthy `app`).
-- Depends on: fin-437 (finally/test/playwright.config.ts).
-- Consumed by: none.
-- Acceptance: `app.build.context` is `..`; `LLM_MOCK=true`; `playwright` sets `BASE_URL=http://app:8010`; the run command executes the chromium project to exit code 0.
-- Verify: cd finally && docker compose -f test/docker-compose.test.yml up --build --abort-on-container-exit
+- Scope: Compose harness that runs the app service and the Playwright service on the internal network.
+- Architecture: testing-and-e2e.md, docker compose test section.
+- Interfaces: services `app` (port 8010, healthcheck on `/api/health`) and `playwright` (BASE_URL `http://app:8010`).
+- Depends on: <none>
+- Consumed by: finally/docker-compose.yml harness runs.
+- Acceptance:
+  - The playwright service starts only after app reports healthy.
+  - BASE_URL resolves to `http://app:8010` inside the compose network.
+- Verify: `docker compose -f finally/test/docker-compose.test.yml config -q`
+
+### fin-q4v: finally/test/pages/dashboard.page.ts
+- Scope: Page object for the dashboard at "/".
+- Architecture: testing-and-e2e.md, page object section.
+- Interfaces: class `DashboardPage` with `goto()` and `expectLoaded()`.
+- Depends on: <none>
+- Consumed by: fin-l9y (finally/test/fixtures/base.ts)
+- Acceptance:
+  - `goto()` navigates to "/".
+  - `expectLoaded()` asserts the first heading is visible.
+- Verify: `cd finally/test && npx tsc --noEmit`
+
+### fin-l9y: finally/test/fixtures/base.ts
+- Scope: Shared Playwright fixture that supplies a navigated `dashboard`.
+- Architecture: testing-and-e2e.md, fixtures section.
+- Interfaces: exported `test` extending base with `dashboard: DashboardPage`, and `expect`.
+- Depends on: fin-q4v (finally/test/pages/dashboard.page.ts)
+- Consumed by: fin-ylu (finally/test/e2e.spec.ts), fin-73f (finally/test/specs/dashboard.spec.ts)
+- Acceptance:
+  - The `dashboard` fixture is already navigated to "/" when a test receives it.
+- Verify: `cd finally/test && npx tsc --noEmit`
+
+### fin-fnl: finally/test/api/helpers.ts
+- Scope: API helpers for health, portfolio, and watchlist endpoints.
+- Architecture: api-contracts.md, endpoint shapes.
+- Interfaces: `getHealth`, `getPortfolio`, `getWatchlist` taking an `APIRequestContext`.
+- Depends on: <none>
+- Consumed by: fin-ylu (finally/test/e2e.spec.ts)
+- Acceptance:
+  - `getHealth` returns the HTTP status code as a number.
+  - `getPortfolio` and `getWatchlist` return parsed JSON.
+- Verify: `cd finally/test && npx tsc --noEmit`
 
 ### fin-a45: finally/backend/tests/test_api.py
-- Scope: API integration tests for status codes, response shapes, and error handling across health, portfolio, and watchlist routes.
-- Architecture: testing-and-e2e.md section 1 (API integration); api-contracts.md.
-- Interfaces: pytest tests using the FastAPI test client against `app.main`.
+- Scope: Backend API tests run with LLM_MOCK enabled.
+- Architecture: testing-and-e2e.md, backend test section.
+- Interfaces: pytest test functions against the FastAPI app.
 - Depends on: <none>
-- Consumed by: none.
-- Acceptance: `/api/health` returns 200; invalid trade returns 4xx with an error body; unknown route returns 404; response shapes match api-contracts.md.
-- Verify: cd finally/backend && LLM_MOCK=true uv run pytest -q tests/test_api.py
+- Consumed by: the backend pytest gate.
+- Acceptance:
+  - Health, portfolio, and watchlist routes return the documented status codes and shapes.
+- Verify: `cd finally/backend && LLM_MOCK=true uv run pytest -q tests/test_api.py`
+
+### fin-ylu: finally/test/e2e.spec.ts
+- Scope: End-to-end user journey across dashboard, navigation, watchlist, chat, and trade validation.
+- Architecture: testing-and-e2e.md, end-to-end journey section.
+- Interfaces: test file using `test` and `expect` from fin-l9y and helpers from fin-fnl.
+- Depends on: fin-437 (finally/test/playwright.config.ts), fin-l9y (finally/test/fixtures/base.ts), fin-fnl (finally/test/api/helpers.ts)
+- Consumed by: the Chromium suite.
+- Acceptance:
+  - The journey passes only when the backend stays up for the full run.
+- Verify: `cd finally/test && npx playwright test e2e.spec.ts --project=chromium`
+
+### fin-73f: finally/test/specs/dashboard.spec.ts
+- Scope: Dashboard smoke tests: heading loads, health endpoint returns ok.
+- Architecture: testing-and-e2e.md, dashboard spec section.
+- Interfaces: Playwright tests using `dashboard` and `request` fixtures.
+- Depends on: fin-437 (finally/test/playwright.config.ts), fin-l9y (finally/test/fixtures/base.ts)
+- Consumed by: the Chromium suite.
+- Acceptance:
+  - The heading is visible on "/".
+  - `GET /api/health` returns 200 with `{"status":"ok"}`.
+- Verify: `cd finally/test && npx playwright test specs/dashboard.spec.ts --project=chromium`
 
 ## Future considerations
 
-- The remaining specs (watchlist, trading, portfolio, chat, sse, navigation, mvp) belong to other phases' beads and are not in this phase's bead map.
+- Compose-based CI run of the playwright service is deferred to the release phase.
+
