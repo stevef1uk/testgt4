@@ -1,9 +1,6 @@
 from fastapi import APIRouter
 
-from app.api.routes_stream import router as stream_router
-
 router = APIRouter()
-router.include_router(stream_router)
 
 
 @router.get("/api/health")
