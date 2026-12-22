@@ -166,6 +166,10 @@ Scenarios:
 - e2e.spec.ts golden path: load dashboard, buy a position, see it in positions table and heatmap, sell it, P&L history snapshot count advances
 - dashboard.spec.ts: heading, cash balance, connection indicator and all ten ticker rows visible; body background is dark; the eleven modules are in the DOM
 - Chromium run: the full Playwright run must print its final summary line (passed count equal to the total, 0 failed, 0 skipped) with no timeout; a run cut off mid-list is not evidence of success
+- e2e.spec.ts webServer survival: the first test in the run probes /api/health and gets 200; a later test in the same run (after the first test has completed) probes /api/health again and gets 200 with the same backend still serving, so the uvicorn process started by webServer is not killed or restarted between tests
+- e2e.spec.ts webServer survival at end of run: the final test in the file probes /api/health and GET / and both still return 200 after every earlier test has run
+- webServer diagnostics: when the webServer process exits before the run completes, Playwright's output includes the captured uvicorn stderr and the run fails fast with a non-zero exit instead of hanging until timeout (verified by running the Chromium project with the port occupied and checking the reported error message)
+- webServer stale port: when port 8010 is already held by a stale process and CI is set, the run fails with a port-in-use message rather than silently reusing that process (reuseExistingServer false)
 Assertions:
 - valid requests return exactly 200, including GET /api/watchlist, valid POST /api/watchlist (PYPL), valid POST /api/portfolio/trade and valid POST /api/chat; invalid trade, watchlist and chat requests return 4xx (empty chat message exactly 422)
 - GET /api/watchlist decoded JSON is a list where each item has ticker (string) and price (number)
@@ -182,3 +186,5 @@ Assertions:
 - zero console errors during load; Playwright final summary reports zero failed and zero skipped
 - harness: docker-compose.test.yml starts from a fresh finally-data volume and tears it down, so every run begins from the default seed
 - harness: webServer lifecycle in playwright.config.ts starts uvicorn, waits on /api/health, and uses baseURL for all relative navigation
+- webServer lifecycle: backend stays alive for the whole run, including after the first test completes; mid-run exit surfaces captured stdout/stderr and a clear failure; a stale process on port 8010 with CI set produces a port-in-use failure, not a silent reuse
+- test mapping: survival assertions live in finally/test/e2e.spec.ts; exit and stale-port diagnostics are checked by the Chromium run in testing-release (playwright.config.ts is configuration, not a test file)
