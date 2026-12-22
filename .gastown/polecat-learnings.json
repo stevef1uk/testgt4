@@ -41,13 +41,6 @@
     },
     {
       "stack": "python",
-      "rule": "SSE generators must emit bytes on every tick, even with an empty cache, or probes hang on the first chunk.",
-      "source": "agent",
-      "hits": 1,
-      "updated_at": "2026-12-22T15:27:16Z"
-    },
-    {
-      "stack": "python",
       "rule": "QA lesson: {\"summary\":\"Stage 1: the Docker Compose E2E harness cannot build, so the documented runtime smoke did not complete.\",\"findings...",
       "source": "qa_rework",
       "hits": 1,
@@ -60,6 +53,13 @@
       "bead_path": "finally/test/specs/dashboard.spec.ts",
       "hits": 1,
       "updated_at": "2026-12-22T15:55:43Z"
+    },
+    {
+      "stack": "python",
+      "rule": "QA lesson: {\"summary\":\"Stage 1: the required verification command passed (254 backend tests and 35 Chromium tests), but the Docker Compos...",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-12-22T16:00:22Z"
     }
   ]
 }
