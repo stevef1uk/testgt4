@@ -2,9 +2,10 @@ import { test, expect, Page } from "@playwright/test";
 import { WatchlistPage } from "../pages/watchlist.page";
 
 const TICKER = "PYPL";
+const BASE_URL = process.env.BASE_URL ?? "http://localhost:8010";
 
 async function apiTickers(page: Page): Promise<string[]> {
-  const res = await page.request.get("/api/watchlist");
+  const res = await page.request.get(`${BASE_URL}/api/watchlist`);
   expect(res.ok()).toBeTruthy();
   return (await res.json()).map((item: { ticker: string }) => item.ticker);
 }
@@ -13,7 +14,7 @@ test.describe("watchlist", () => {
   test("add and remove a ticker through the UI, verified via GET /api/watchlist", async ({ page }) => {
     const watchlist = new WatchlistPage(page);
 
-    await page.goto("/");
+    await page.goto(BASE_URL);
     await expect(watchlist.container).toBeVisible();
 
     // Add through the UI.
@@ -33,7 +34,7 @@ test.describe("watchlist", () => {
 
   test("re-adding an existing ticker does not create a duplicate row", async ({ page }) => {
     const watchlist = new WatchlistPage(page);
-    await page.goto("/");
+    await page.goto(BASE_URL);
     await expect(watchlist.container).toBeVisible();
     await expect(watchlist.row("AAPL")).toBeVisible();
 
@@ -45,7 +46,7 @@ test.describe("watchlist", () => {
   });
 
   test("watchlist rows display dollar prices", async ({ page }) => {
-    await page.goto("/");
+    await page.goto(BASE_URL);
     const rows = page.locator('[data-testid^="watchlist-row-"]');
     await expect(rows.first()).toBeVisible();
 
@@ -58,7 +59,7 @@ test.describe("watchlist", () => {
   });
 
   test("a price element flashes green or red after an SSE push", async ({ page }) => {
-    await page.goto("/");
+    await page.goto(BASE_URL);
     // Price span is the first span inside the AAPL watchlist row.
     const price = page.getByTestId("watchlist-row-AAPL").locator("span").first();
     await expect(price).toBeVisible();
@@ -80,7 +81,7 @@ test.describe("watchlist", () => {
   });
 
   test("each watchlist row contains an SVG sparkline", async ({ page }) => {
-    await page.goto("/");
+    await page.goto(BASE_URL);
     const rows = page.locator('[data-testid^="watchlist-row-"]');
     await expect(rows.first()).toBeVisible();
 
@@ -92,19 +93,19 @@ test.describe("watchlist", () => {
   });
 
   test("header shows the FinAlly heading and a visible connection status", async ({ page }) => {
-    await page.goto("/");
+    await page.goto(BASE_URL);
     const header = page.getByTestId("header");
     await expect(header).toContainText("FinAlly");
     await expect(page.getByTestId("connection-status")).toBeVisible();
   });
 
   test("sidebar landmark is visible", async ({ page }) => {
-    await page.goto("/");
+    await page.goto(BASE_URL);
     await expect(page.getByTestId("sidebar")).toBeVisible();
   });
 
   test("market overview shows ten tiles and a price changes within 5s", async ({ page }) => {
-    await page.goto("/");
+    await page.goto(BASE_URL);
     const tiles = page.locator('[data-testid^="market-tile-"]');
     await expect(tiles).toHaveCount(10);
 
@@ -116,7 +117,7 @@ test.describe("watchlist", () => {
   });
 
   test("clicking AAPL then MSFT switches the price chart label", async ({ page }) => {
-    await page.goto("/");
+    await page.goto(BASE_URL);
     const chart = page.getByTestId("price-chart");
 
     await page.getByTestId("market-tile-AAPL").click();
