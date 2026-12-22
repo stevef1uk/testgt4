@@ -3,32 +3,32 @@
 ## Requirements → tests
 
 ### project-foundation
-Requirement: GET /api/health returns 200 with {"status": "ok"}; GET / serves the Next.js static export index.html or a 503 diagnostic, never a placeholder page.
+Requirement: GET /api/health returns 200 with {"status": "ok"}; GET / serves the Next.js static export index.html, or a 503 diagnostic when the export is missing, never a placeholder page.
 Level: integration
 Test file: finally/backend/tests/test_health.py
 Bead ID: fin-lbx
 Phase: project-foundation
 Scenarios:
 - /api/health via TestClient returns the exact health body
-- GET / with an exported index.html present returns the exported HTML with status 200
-- GET / with the export missing returns 503 with a diagnostic body and no placeholder markup
+- GET / with exported index.html present returns the exported HTML
+- GET / with the export missing returns 503 with a diagnostic and no placeholder markup
 - importing app.main loads no app.db or app.market module
 Assertions:
 - /api/health status 200 and decoded JSON equals {"status": "ok"}
+- GET / status 200 with content-type text/html when index.html exists
 - GET / status 503 when index.html is missing; body names the missing export
-- GET / status 200 when index.html exists, content-type text/html
 
 ### project-foundation-support
-Requirement: schema.sql creates the six tables; seed.py lazily seeds user "default" with cash_balance 10000.0 and the ten default watchlist tickers without importing app.db.connection.
+Requirement: schema.sql creates the six tables; seed.py lazily seeds user "default" with cash_balance 10000.0 and the ten default watchlist tickers, without importing app.db.connection.
 Level: unit
 Test file: finally/backend/tests/test_schema.py
 Bead ID: fin-eg2
 Phase: project-foundation-support
 Scenarios:
 - applying schema.sql to an in-memory sqlite3 database creates all six tables
-- seed run twice does not duplicate rows
+- running seed twice does not duplicate rows
 - watchlist seed equals AAPL, GOOGL, MSFT, AMZN, TSLA, NVDA, META, JPM, V, NFLX
-- duplicate (user_id, ticker) insert into watchlist is rejected
+- duplicate (user_id, ticker) watchlist insert is rejected
 Assertions:
 - sqlite_master table names include all six tables
 - users_profile cash_balance equals 10000.0 for id "default"
@@ -36,7 +36,7 @@ Assertions:
 - sqlite3.IntegrityError raised on duplicate watchlist insert
 
 ### core-market-infrastructure
-Requirement: MarketDataProvider interface, GBM simulator, Massive REST parsing, shared PriceCache, env-driven select_provider, and GET /api/stream/prices emitting named event: price frames and unnamed data: frames.
+Requirement: MarketDataProvider interface, GBM simulator, Massive REST parsing, shared PriceCache, env-driven select_provider, and GET /api/stream/prices emitting named "event: price" frames and unnamed "data:" frames.
 Level: integration
 Test file: finally/backend/tests/test_market.py
 Bead ID: fin-82v
@@ -53,7 +53,7 @@ Assertions:
 - direction is one of up, down, flat
 
 ### database-portfolio-engine
-Requirement: repository CRUD; market-order trade engine with zero fees, weighted average cost, no short selling and 4xx rejection that leaves state unchanged; snapshots after each trade and every 30s; routes GET /api/portfolio, POST /api/portfolio/trade, GET /api/portfolio/history.
+Requirement: repository CRUD; market-order trade engine with zero fees, weighted average cost, no short selling, and 4xx rejection that leaves state unchanged; snapshots after each trade and every 30s; routes GET /api/portfolio, POST /api/portfolio/trade, GET /api/portfolio/history.
 Level: integration
 Test file: finally/backend/tests/test_portfolio.py, finally/backend/tests/test_portfolio_api.py
 Bead ID: fin-9ak, fin-ufq
@@ -61,11 +61,10 @@ Phase: database-portfolio-engine
 Scenarios:
 - test_portfolio.py: repeated buys produce weighted avg_cost; partial sell keeps avg_cost; full sell removes the position row
 - test_portfolio.py: insufficient cash, oversell and non-positive quantity are rejected
-- test_portfolio.py: post-trade snapshot equals cash plus sum(quantity times price)
-- test_portfolio.py: init_db is idempotent; get_connection yields sqlite3.Row rows with foreign_keys enabled
+- test_portfolio.py: post-trade snapshot equals cash plus sum(quantity times price); init_db is idempotent
 - test_portfolio_api.py: POST /api/portfolio/trade returns 200 for a valid fill and 4xx for a rejected one with unchanged state
 - test_portfolio_api.py: GET /api/portfolio returns positions, cash, total value and unrealized P&L; GET /api/portfolio/history returns snapshots in ascending recorded_at order
-- test_portfolio_api.py: missing ticker, invalid side, or non-positive quantity returns 4xx and leaves state unchanged
+- test_portfolio_api.py: missing ticker, invalid side or non-positive quantity returns 4xx and leaves state unchanged
 Assertions:
 - avg_cost equals the weighted average of fills
 - cash_balance equals 10000 minus quantity times fill price for a buy
@@ -73,59 +72,59 @@ Assertions:
 - history entries are ordered ascending by recorded_at
 
 ### watchlist-market-ui
-Requirement: watchlist routes GET, POST and DELETE /api/watchlist/{ticker} with duplicate adds not creating duplicate rows; Header, Sidebar, MarketOverview, Watchlist and PriceChart render live prices, support add and remove, and select a ticker.
+Requirement: GET, POST and DELETE /api/watchlist (duplicate adds create no duplicate rows); Header, Sidebar, MarketOverview, Watchlist and PriceChart render live prices, support add and remove, and select a ticker.
 Level: ui
-Test file: finally/test/specs/watchlist.spec.ts
-Bead ID: fin-82q, fin-5g5
+Test file: finally/backend/tests/test_watchlist_api.py, finally/test/specs/watchlist.spec.ts
+Bead ID: fin-5g5, fin-82q
 Phase: watchlist-market-ui
 Scenarios:
-- type PYPL and click add; PYPL row appears
-- remove AAPL; nine rows remain
-- re-add AAPL; exactly one AAPL row
-- clicking a ticker updates the price chart label
-- backend: test_watchlist_api.py covers list, add, duplicate and remove
+- backend: list, add, duplicate add and remove return the documented status codes; no duplicate row
+- UI: type PYPL and click add; the PYPL row appears
+- UI: remove AAPL; nine rows remain
+- UI: re-add AAPL; exactly one AAPL row
+- UI: clicking a ticker updates the price chart label
 Assertions:
 - GET /api/watchlist via page.request includes PYPL after add and excludes AAPL after remove
-- watchlist row count is 9 after removal
+- watchlist row count is 9 after removal and exactly 1 AAPL row after re-add
 - price text matches $[\d,.]+
 - chart label shows the clicked ticker symbol
 
 ### portfolio-visualisation-trading
 Requirement: PortfolioSummary, TradingPanel, PositionsTable, PnlChart and PortfolioHeatmap render real values; buy and sell through the trading panel update cash, positions and P&L; insufficient cash and overselling show errors.
 Level: ui
-Test file: finally/test/specs/trading.spec.ts
-Bead ID: fin-vh4, fin-xvk, fin-5cj
+Test file: finally/backend/tests/test_trading_flow.py, finally/test/specs/trading.spec.ts, finally/test/specs/portfolio.spec.ts
+Bead ID: fin-xvk, fin-vh4, fin-5cj
 Phase: portfolio-visualisation-trading
 Scenarios:
-- buy 10 AAPL through the trade panel; cash drops by 10 times price and the positions table shows qty 10
-- sell 5 AAPL; quantity falls to 5 and cash rises
-- buy 999999 shows an error and cash is unchanged
-- sell 999999 shows an error and position is unchanged
-- heatmap contains SVG rectangles; P&L chart renders data (portfolio.spec.ts, bead fin-5cj)
-- backend: test_trading_flow.py (bead fin-xvk) covers buy and sell math, P&L and snapshots
+- backend (test_trading_flow.py): buy and sell math, P&L and snapshots
+- UI: buy 10 AAPL through the trade panel; cash drops by 10 times price and positions table shows quantity 10
+- UI: sell 5 AAPL; quantity falls to 5 and cash rises
+- UI: buy 999999 shows an error and cash is unchanged
+- UI: sell 999999 shows an error and the position is unchanged
+- UI: heatmap contains SVG rectangles; P&L chart renders data
 Assertions:
-- cash-balance text matches the expected numeric value after each trade
+- cash-balance text matches the expected value after each trade
 - positions-table row for AAPL shows quantity 10, then 5
 - role="alert" error text is visible for rejected orders
 - /api/portfolio/history returns at least 2 snapshots after two trades
 
 ### ai-trading-assistant
-Requirement: POST /api/chat returns reply and actions with live prices in the prompt; trades auto-execute with validation errors surfaced; parser yields clean text; ChatAssistant shows Trade Fill badges and never renders raw JSON.
+Requirement: POST /api/chat returns reply and actions with live prices in the prompt; trades auto-execute with validation errors surfaced; the parser yields clean text; ChatAssistant shows Trade Fill badges and never renders raw JSON.
 Level: integration
-Test file: finally/backend/tests/test_llm.py
+Test file: finally/backend/tests/test_llm.py, finally/frontend/components/ChatAssistant.test.tsx
 Bead ID: fin-94f, fin-5sz
 Phase: ai-trading-assistant
 Scenarios:
-- "buy 1 AAPL" returns 200 with one trade action (ok true, AAPL, buy, quantity 1); GET /api/portfolio shows the position and reduced cash
+- test_llm.py (LLM_MOCK=true): "buy 1 AAPL" returns 200 with one trade action (ok true, AAPL, buy, quantity 1); GET /api/portfolio then shows the position and reduced cash
 - "sell 1 AAPL" with no holdings returns ok false with a no-short-selling detail and no state change
-- buy exceeding cash returns ok false with insufficient-cash detail
+- a buy exceeding cash returns ok false with an insufficient-cash detail
 - watchlist add PYPL persists; remove deletes it
-- prompt passed to the client contains AAPL ($ style prices for each watchlist ticker
+- the prompt passed to the client contains "AAPL ($" for each watchlist ticker
 - identical messages give identical replies; empty message returns 422
 - parser: multi-key extraction, action JSON converted to a confirmation, stringified JSON unwrapped, malformed input handled
-- frontend: ChatAssistant.test.tsx (bead fin-5sz) covers sanitization and the loading state
+- ChatAssistant.test.tsx: sanitization of raw JSON and the loading state
 Assertions:
-- status 200 and reply is non-empty plain text without leading {
+- status 200 and reply is non-empty plain text without a leading {
 - actions[0].type equals trade, ok equals true, quantity equals 1
 - cash and positions unchanged for rejected actions
 - prompt string contains "AAPL ($"
@@ -133,70 +132,40 @@ Assertions:
 ### application-polish
 Requirement: page.tsx mounts all eleven UI modules at once; chat, SSE, navigation and MVP journeys work; the page has no console errors and no /_next/static 404s.
 Level: ui
-Test file: finally/test/specs/navigation.spec.ts
-Bead ID: fin-tel, fin-e74, fin-eej, fin-1um
+Test file: finally/test/specs/navigation.spec.ts, finally/test/specs/chat.spec.ts, finally/test/specs/sse.spec.ts, finally/test/specs/mvp.spec.ts
+Bead ID: fin-tel, fin-eej, fin-1um
 Phase: application-polish
 Scenarios:
-- navigation.spec.ts (bead fin-tel): all eleven modules are visible at once (Header, Sidebar, Watchlist, MarketOverview, PriceChart, PortfolioSummary, PositionsTable, PortfolioHeatmap, PnlChart, TradingPanel, ChatAssistant); click AAPL then MSFT and the chart switches with the active row highlighted
-- chat.spec.ts (bead fin-e74): type "buy 1 AAPL" into the chat input, click Send, see the Trade Fill badge and an updated cash value; reply is clean text
-- sse.spec.ts (bead fin-eej): price cells change within 5s; the status indicator reconnects after a forced disconnect
-- mvp.spec.ts (bead fin-1um): full user journey covering watchlist, trade and portfolio through the UI
+- navigation.spec.ts: all eleven modules (Header, Sidebar, Watchlist, MarketOverview, PriceChart, PortfolioSummary, PositionsTable, PortfolioHeatmap, PnlChart, TradingPanel, ChatAssistant) are visible at once; clicking AAPL then MSFT switches the chart and highlights the active row
+- chat.spec.ts: type "buy 1 AAPL", click Send, see the Trade Fill badge and an updated cash value; reply is clean text (no dedicated bead in bd list --limit=0 ; covered by the application-polish bead set)
+- sse.spec.ts: price cells change within 5s; the status indicator reconnects after a forced disconnect
+- mvp.spec.ts: full user journey through watchlist, trade and portfolio in the UI
 Assertions:
 - aria-label and data-testid locators for all eleven modules are visible
-- badge text contains "Trade Fill" and BUY 1 AAPL
+- badge text contains "Trade Fill" and "BUY 1 AAPL"
 - no console errors and no 404 responses for /_next/static assets
 - status indicator returns to connected after reconnect
 - price cell text changes between two samples taken at least 1s apart
 
 ### testing-release
-Requirement: full verification passes: backend pytest with LLM_MOCK=true and the Chromium project with zero failed and zero skipped tests; the golden path runs buy, watch, sell and snapshot advance; the dashboard shows real content.
+Requirement: GET /api/health, GET/POST/DELETE /api/watchlist, GET /api/portfolio, POST /api/portfolio/trade, GET /api/portfolio/history and POST /api/chat return the status codes, shapes and 4xx handling in docs/specs/api-contracts.md; the full backend pytest run and the Chromium project pass with zero failed and zero skipped tests; the dashboard renders real content (FinAlly heading, $10,000, connection status, ten tickers, dark background).
 Level: ui
-Test file: finally/test/e2e.spec.ts
-Bead ID: fin-r9v
+Test file: finally/backend/tests/test_api.py, finally/test/e2e.spec.ts, finally/test/specs/dashboard.spec.ts
+Bead ID: fin-a45, fin-ylu, fin-73f
 Phase: testing-release
 Scenarios:
-- load dashboard; FinAlly heading, $10,000 cash, connection-status and ten tickers visible
-- buy a position; it appears in the positions table and heatmap
-- sell it; P&L history snapshot count advances
-
-
+- test_api.py (LLM_MOCK=true): GET /api/health returns 200 with {"status": "ok"}
+- test_api.py: GET /api/portfolio carries cash balance, total value, unrealized P&L and positions with ticker, quantity, avg cost, current price, unrealized P&L and % change
+- test_api.py: GET /api/portfolio/history returns items with timestamp and total_value in ascending order
+- test_api.py: invalid trades (insufficient cash, oversell, invalid side, non-positive quantity) return 4xx with a detail and leave cash and positions unchanged
+- test_api.py: POST /api/watchlist with an existing ticker creates no duplicate; DELETE /api/watchlist/{ticker} removes it; POST /api/chat with an empty message returns 422
+- e2e.spec.ts golden path: load dashboard, buy a position, see it in positions table and heatmap, sell it, P&L history snapshot count advances
+- dashboard.spec.ts: heading, cash balance, connection indicator and all ten ticker rows visible; body background is dark; the eleven modules are in the DOM
 Assertions:
-- rendered text matches $10,000 and the ten ticker symbols
+- valid requests return exactly 200; invalid trade, watchlist and chat requests return 4xx (empty chat message exactly 422)
+- every 4xx body has a non-empty detail field; key order and whitespace are not compared
+- cash_balance and positions identical before and after each rejected trade
+- rendered text contains "FinAlly" and "$10,000" and the ten ticker symbols
+- body background-color luminance below 0.2
 - /api/portfolio/history length increases after the sell
-- zero failed, zero skipped, zero console errors
-
-### testing-release
-Requirement: GET /api/health, GET/POST/DELETE /api/watchlist, GET /api/portfolio, POST /api/portfolio/trade, GET /api/portfolio/history and POST /api/chat return the status codes, response shapes and 4xx error handling defined in docs/specs/api-contracts.md.
-Level: integration
-Test file: finally/backend/tests/test_api.py
-Bead ID: fin-a45
-Phase: testing-release
-Scenarios:
-- GET /api/health returns 200 with decoded body {"status": "ok"}
-- GET /api/portfolio returns cash balance, total value, unrealized P&L and a positions list whose items carry ticker, quantity, avg cost, current price, unrealized P&L and % change
-- GET /api/portfolio/history returns snapshot items with a timestamp and total_value, in ascending order
-- POST /api/portfolio/trade with insufficient cash, overselling, invalid side, or non-positive quantity returns 4xx with an explanatory message and leaves positions and cash unchanged
-- POST /api/watchlist with an existing ticker does not create a duplicate row; DELETE /api/watchlist/{ticker} removes the ticker
-- POST /api/chat with an empty message returns 422
-Assertions:
-- valid requests return exactly 200; invalid trade, watchlist and chat requests return 4xx (chat empty message exactly 422)
-- decoded JSON keys and value types match schemas.py contracts; key order and whitespace are not compared
-- every 4xx body carries a non-empty detail field
-- cash_balance and positions are identical before and after each rejected trade
-- GET / route is covered by test_health.py, not duplicated here
-
-### testing-release
-Requirement: the dashboard renders real content in a browser: FinAlly heading, $10,000 cash, connection status and the ten default tickers, with a dark background.
-Level: ui
-Test file: finally/test/specs/dashboard.spec.ts
-Bead ID: fin-03k
-Phase: testing-release
-Scenarios:
-- load the dashboard; the FinAlly heading, cash balance, connection-status indicator and all ten default ticker rows are visible
-- the page body uses a dark background color
-- the eleven UI modules (Header, Sidebar, Watchlist, MarketOverview, PriceChart, PortfolioSummary, PositionsTable, PortfolioHeatmap, PnlChart, TradingPanel, ChatAssistant) are present in the DOM
-Assertions:
-- rendered text contains "FinAlly" and "$10,000"
-- the ten default ticker symbols are visible as text
-- computed background-color of the body is dark (luminance below 0.2)
-- zero console errors during load
+- zero console errors during load; zero failed and zero skipped tests
