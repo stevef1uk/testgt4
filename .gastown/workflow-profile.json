@@ -350,8 +350,7 @@
       }
     ],
     "explicit_delivery_contract": true,
-    "active_phase_id": "watchlist-market-ui",
-    "rewound_from_phase_id": "testing-release",
+    "active_phase_id": "testing-release",
     "completed_phase_ids": [
       "project-foundation",
       "database-portfolio-engine",
