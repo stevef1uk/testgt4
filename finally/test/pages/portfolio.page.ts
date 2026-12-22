@@ -37,16 +37,6 @@ export class PortfolioPage {
     await this.summary.waitFor();
   }
 
-  /** Returns the summary total value text (e.g. "$10,000.00"). */
-  async totalValueText(): Promise<string> {
-    return (await this.totalValue.textContent()) ?? "";
-  }
-
-  /** Returns the number of rows currently rendered in the positions table. */
-  async positionRowCount(): Promise<number> {
-    return this.positions.getByRole("row").filter({ has: this.page.getByRole("cell") }).count();
-  }
-
   async buy(ticker: string, quantity: number): Promise<void> {
     await this.tickerInput.fill(ticker);
     await this.quantityInput.fill(String(quantity));
