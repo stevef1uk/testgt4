@@ -23,8 +23,8 @@ services:
 
   playwright:
     build:
-      context: ../..
-      dockerfile: finally/Dockerfile.playwright
+      context: ../test
+      dockerfile: ../Dockerfile.playwright
       target: playwright
     working_dir: /app
     depends_on:
