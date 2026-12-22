@@ -136,19 +136,20 @@ Test file: finally/test/specs/navigation.spec.ts, finally/test/specs/sse.spec.ts
 Bead ID: fin-tel, fin-eej, fin-1um
 Phase: application-polish
 Scenarios:
-- navigation.spec.ts: all eleven modules (Header, Sidebar, Watchlist, MarketOverview, PriceChart, PortfolioSummary, PositionsTable, PortfolioHeatmap, PnlChart, TradingPanel, ChatAssistant) are visible at once; clicking AAPL then MSFT switches the chart and highlights the active row
+- navigation.spec.ts: all eleven modules (Header, Sidebar, Watchlist, MarketOverview, PriceChart, PortfolioSummary, PositionsTable, PortfolioHeatmap, PnlChart, TradingPanel, ChatAssistant) are visible at once in the DOM; clicking AAPL then MSFT switches the chart and highlights the active row; body background-color luminance is below 0.2 on first load
 - sse.spec.ts: price cells change within 5s; the status indicator reconnects after a forced disconnect
 - mvp.spec.ts: full user journey through watchlist, trade and portfolio in the UI
 - mvp.spec.ts chat journey: type "buy 1 AAPL", click Send, see the Trade Fill badge and an updated cash value; reply is clean text
 Assertions:
 - aria-label and data-testid locators for all eleven modules are visible
+- body background-color luminance below 0.2 on first load (navigation.spec.ts)
 - badge text contains "Trade Fill" and "BUY 1 AAPL"
 - no console errors and no 404 responses for /_next/static assets
 - status indicator returns to connected after reconnect
 - price cell text changes between two samples taken at least 1s apart
 
 ### testing-release
-Requirement: GET /api/health, GET/POST/DELETE /api/watchlist, GET /api/portfolio, POST /api/portfolio/trade, GET /api/portfolio/history and POST /api/chat return the status codes, shapes and 4xx handling in docs/specs/api-contracts.md; the full backend pytest run and the Chromium project pass with zero failed and zero skipped tests; the dashboard renders real content (FinAlly heading, $10,000, connection status, ten tickers, dark background, eleven modules in the DOM).
+Requirement: GET /api/health, GET/POST/DELETE /api/watchlist, GET /api/portfolio, POST /api/portfolio/trade, GET /api/portfolio/history and POST /api/chat return the status codes, shapes and 4xx handling in docs/specs/api-contracts.md; the full backend pytest run and the Chromium project pass with zero failed and zero skipped tests; the dashboard renders real content (FinAlly heading, $10,000, connection status, ten tickers) in dashboard.spec.ts; the dark-background luminance and eleven-module DOM checks are owned by application-polish navigation.spec.ts.
 Level: ui
 Test file: finally/backend/tests/test_api.py, finally/test/e2e.spec.ts, finally/test/specs/dashboard.spec.ts
 Bead ID: fin-a45, fin-ylu, fin-73f
@@ -167,7 +168,7 @@ Scenarios:
 - e2e.spec.ts later test: after an earlier test completes, GET /api/health again returns 200, proving the webServer uvicorn process was not restarted between tests
 - e2e.spec.ts final test: GET /api/health and GET / both return 200 after every earlier test has run
 - e2e.spec.ts golden path: load dashboard, buy a position, see it in positions table and heatmap, sell it, P&L history snapshot count advances
-- dashboard.spec.ts: heading, cash balance, connection indicator and all ten ticker rows visible; body background luminance below 0.2; the eleven modules are in the DOM
+- dashboard.spec.ts: heading, cash balance, connection indicator and all ten ticker rows visible (the dark-background and eleven-module checks are NOT in dashboard.spec.ts; they are covered by navigation.spec.ts in application-polish)
 - Chromium run: the full Playwright run must print its final summary line (passed count equal to the total, 0 failed, 0 skipped) with no timeout; a run cut off mid-list is not evidence of success
 Assertions:
 - valid requests return exactly 200, including GET /api/watchlist, valid POST /api/watchlist (PYPL), valid POST /api/portfolio/trade and valid POST /api/chat; invalid trade, watchlist and chat requests return 4xx (empty chat message exactly 422)
@@ -180,7 +181,7 @@ Assertions:
 - every 4xx body has a non-empty detail field; key order and whitespace are not compared
 - cash_balance and positions identical before and after each rejected trade
 - rendered text contains "FinAlly" and "$10,000" and the ten ticker symbols
-- body background-color luminance below 0.2
+- body background-color luminance below 0.2 is asserted in navigation.spec.ts (application-polish section), not dashboard.spec.ts
 - /api/portfolio/history length increases after the sell
 - zero console errors during load; Playwright final summary reports zero failed and zero skipped
 - harness: docker-compose.test.yml starts from a fresh finally-data volume and tears it down, so every run begins from the default seed
