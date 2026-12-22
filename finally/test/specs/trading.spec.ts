@@ -46,6 +46,23 @@ test.describe("Trading panel", () => {
     expect(after.cash_balance).toBeGreaterThan(before.cash_balance);
   });
 
+  test("selling more shares than held is rejected and changes nothing", async ({ page, baseURL }) => {
+    const trade = new TradePage(page);
+    await trade.goto();
+    await trade.buy("AAPL", 5);
+    await expect(trade.status).toContainText("Bought 5 AAPL");
+    const before = await getPortfolio(baseURL);
+    expect(positionQty(before, "AAPL")).toBeGreaterThanOrEqual(5);
+
+    await trade.sell("AAPL", positionQty(before, "AAPL") + 1);
+
+    await expect(trade.status).toContainText(/Insufficient|Trade failed|not enough/i);
+    await expect(trade.status).not.toContainText("Sold");
+    const after = await getPortfolio(baseURL);
+    expect(positionQty(after, "AAPL")).toBe(positionQty(before, "AAPL"));
+    expect(after.cash_balance).toBe(before.cash_balance);
+  });
+
   test("selling a ticker without a position is rejected and changes nothing", async ({ page, baseURL }) => {
     const trade = new TradePage(page);
     await trade.goto();

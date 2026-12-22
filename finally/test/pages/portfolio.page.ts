@@ -23,7 +23,7 @@ export class PortfolioPage {
     this.unrealizedPnl = page.getByTestId("portfolio-unrealized-pnl");
     this.positions = page.getByTestId("positions-table");
     this.heatmap = page.getByTestId("portfolio-heatmap");
-    this.pnlChart = page.getByTestId("pnl-chart-svg");
+    this.pnlChart = page.getByTestId("pnl-chart");
     this.tickerInput = page.getByTestId("trade-ticker");
     this.quantityInput = page.getByTestId("trade-quantity");
     this.buyButton = page.getByTestId("trade-buy");
