@@ -2,28 +2,18 @@
 
 Active phase: `project-foundation` (Project Foundation). Scope is the 10 `required_files` for this phase only. Later-phase files (routes, db, market, llm, Dockerfile, schema) are out of scope here.
 
-Bead IDs below come from `bd list --limit=0 ` in this session. No beads were created or deleted during this rework.
+Bead IDs below come from `bd list --status=open --flat --limit=0 in this session. No beads were created or deleted during this rework.
 
 ## Execution order
 
-Unresolved work first, then already-closed artifacts. `Depends on:` edges are explicit; otherwise order follows remaining work.
+Unresolved work first, with dependency edges respected: `fin-la1` (open), then `fin-3h5` (layout, in progress), then `fin-rw1` (page, open), since `fin-rw1` depends on `fin-3h5`. The remaining beads are verified on disk and follow.
 
-1. `fin-rw1` (open) and `fin-la1` (open) and `fin-3h5` (in progress) are unresolved, so they come first.
-2. The closed beads are verified on disk and last.
+1. `fin-la1` — `finally/frontend/next.config.js` (open)
+2. `fin-3h5` — `finally/frontend/app/layout.tsx` (in progress; prerequisite of `fin-rw1`)
+3. `fin-rw1` — `finally/frontend/app/page.tsx` (open; depends on `fin-3h5`)
+4. Remaining beads (`fin-ahu`, `fin-912`, `fin-m7b`, `fin-lbx`, `fin-air`, `fin-2dq`, `fin-0k0`) are verified on disk and follow.
 
 ## Bead map
-
-### fin-rw1: finally/frontend/app/page.tsx
-- Scope: Next.js skeleton home page. Renders a root `<main>` with the `FinAlly` heading. Later phase (`application-polish`) replaces it to mount all eleven UI modules; do not mount component modules here.
-- Architecture: `finally/frontend/app/page.tsx` is a required file of project-foundation (see architecture.md Requirements, shared-file note).
-- Interfaces: default export `Home` page component, no props.
-- Depends on: `finally/frontend/app/layout.tsx` (fin-3h5).
-- Consumed by: `finally/frontend/next.config.js` build output (static export); `finally/Dockerfile` in project-foundation-support (COPY of frontend directory).
-- Acceptance:
-  - Renders without runtime error under `next build`.
-  - Contains the `FinAlly` heading text.
-  - Imports nothing from later-phase components.
-- Verify: `(cd finally/frontend && npm install --ignore-scripts) && (cd finally/frontend && npm run build)`
 
 ### fin-la1: finally/frontend/next.config.js
 - Scope: Next.js config with `output: 'export'` so `npm run build` writes a static export to `finally/frontend/out/`.
@@ -47,6 +37,18 @@ Unresolved work first, then already-closed artifacts. `Depends on:` edges are ex
   - Renders `children` inside `<body>`.
   - Build passes.
 - Verify: `(cd finally/frontend && npm run build)`
+
+### fin-rw1: finally/frontend/app/page.tsx
+- Scope: Next.js skeleton home page. Renders a root `<main>` with the `FinAlly` heading. Later phase (`application-polish`) replaces it to mount all eleven UI modules; do not mount component modules here.
+- Architecture: `finally/frontend/app/page.tsx` is a required file of project-foundation (see architecture.md Requirements, shared-file note).
+- Interfaces: default export `Home` page component, no props.
+- Depends on: `finally/frontend/app/layout.tsx` (fin-3h5), which must be implemented first.
+- Consumed by: `finally/frontend/next.config.js` build output (static export); `finally/Dockerfile` in project-foundation-support (COPY of frontend directory).
+- Acceptance:
+  - Renders without runtime error under `next build`.
+  - Contains the `FinAlly` heading text.
+  - Imports nothing from later-phase components.
+- Verify: `(cd finally/frontend && npm install --ignore-scripts) && (cd finally/frontend && npm run build)`
 
 ### fin-ahu: finally/backend/pyproject.toml
 - Scope: uv project metadata. Declares `fastapi` and `uvicorn` as runtime dependencies. `pytest` and `httpx` as dev dependencies.
