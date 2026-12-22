@@ -11,7 +11,7 @@ import PositionsTable from "../components/PositionsTable";
 import { PriceChart } from "../components/PriceChart";
 import { Sidebar } from "../components/Sidebar";
 import TradingPanel from "../components/TradingPanel";
-import { Watchlist } from "../components/Watchlist";
+import { Watchlist, type WatchlistRow } from "../components/Watchlist";
 
 type ConnectionStatus = "connecting" | "connected" | "error";
 
@@ -21,9 +21,49 @@ interface HealthResponse {
 
 const STARTING_CASH = 10000;
 
+interface WatchlistApiItem {
+  ticker: string;
+  price: number;
+  change: number;
+  change_percent: number;
+}
+
+function toWatchlistRow(item: WatchlistApiItem): WatchlistRow {
+  const direction: WatchlistRow["direction"] =
+    item.change > 0 ? "up" : item.change < 0 ? "down" : "flat";
+  return {
+    ticker: item.ticker,
+    price: item.price,
+    change: item.change,
+    change_percent: item.change_percent,
+    direction,
+  };
+}
+
 export default function Home() {
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
   const [selectedTicker, setSelectedTicker] = useState<string | null>(null);
+  const [watchlist, setWatchlist] = useState<WatchlistRow[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadWatchlist = async (): Promise<void> => {
+      try {
+        const response = await fetch("/api/watchlist", { cache: "no-store" });
+        if (!response.ok) return;
+        const items = (await response.json()) as WatchlistApiItem[];
+        if (!cancelled) setWatchlist(items.map(toWatchlistRow));
+      } catch {
+        // Connection status already reports backend failures.
+      }
+    };
+    void loadWatchlist();
+    const timer = setInterval(() => void loadWatchlist(), 5000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, []);
 
   const checkHealth = useCallback(async (): Promise<void> => {
     setStatus("connecting");
@@ -77,7 +117,7 @@ export default function Home() {
       <div className="grid grid-cols-1 gap-4 p-4 lg:grid-cols-[320px_1fr]">
         <Sidebar title="Watchlist">
           <Watchlist
-            rows={[]}
+            rows={watchlist}
             selectedTicker={selectedTicker}
             onSelect={setSelectedTicker}
           />
@@ -85,7 +125,7 @@ export default function Home() {
 
         <div className="flex flex-col gap-4">
           <MarketOverview
-            quotes={[]}
+            quotes={watchlist}
             selectedTicker={selectedTicker}
             onSelect={setSelectedTicker}
           />
