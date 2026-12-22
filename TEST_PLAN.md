@@ -137,7 +137,7 @@ Bead ID: fin-tel, fin-eej, fin-1um
 Phase: application-polish
 Scenarios:
 - navigation.spec.ts: all eleven modules (Header, Sidebar, Watchlist, MarketOverview, PriceChart, PortfolioSummary, PositionsTable, PortfolioHeatmap, PnlChart, TradingPanel, ChatAssistant) are visible at once; clicking AAPL then MSFT switches the chart and highlights the active row
-- chat.spec.ts: type "buy 1 AAPL", click Send, see the Trade Fill badge and an updated cash value; reply is clean text (no dedicated bead in bd list --limit=0 ; covered by the application-polish bead set)
+- chat.spec.ts: type "buy 1 AAPL", click Send, see the Trade Fill badge and an updated cash value; reply is clean text
 - sse.spec.ts: price cells change within 5s; the status indicator reconnects after a forced disconnect
 - mvp.spec.ts: full user journey through watchlist, trade and portfolio in the UI
 Assertions:
@@ -161,6 +161,7 @@ Scenarios:
 - test_api.py: POST /api/watchlist with an existing ticker creates no duplicate; DELETE /api/watchlist/{ticker} removes it; POST /api/chat with an empty message returns 422
 - e2e.spec.ts golden path: load dashboard, buy a position, see it in positions table and heatmap, sell it, P&L history snapshot count advances
 - dashboard.spec.ts: heading, cash balance, connection indicator and all ten ticker rows visible; body background is dark; the eleven modules are in the DOM
+- Chromium run: the full Playwright run must print its final summary line (passed count equal to the total, 0 failed, 0 skipped) with no timeout; a run cut off mid-list is not evidence of success
 Assertions:
 - valid requests return exactly 200; invalid trade, watchlist and chat requests return 4xx (empty chat message exactly 422)
 - every 4xx body has a non-empty detail field; key order and whitespace are not compared
@@ -168,4 +169,4 @@ Assertions:
 - rendered text contains "FinAlly" and "$10,000" and the ten ticker symbols
 - body background-color luminance below 0.2
 - /api/portfolio/history length increases after the sell
-- zero console errors during load; zero failed and zero skipped tests
+- zero console errors during load; Playwright final summary reports zero failed and zero skipped
