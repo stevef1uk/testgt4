@@ -158,15 +158,27 @@ Scenarios:
 - test_api.py: GET /api/portfolio carries cash balance, total value, unrealized P&L and positions with ticker, quantity, avg cost, current price, unrealized P&L and % change
 - test_api.py: GET /api/portfolio/history returns items with timestamp and total_value in ascending order
 - test_api.py: invalid trades (insufficient cash, oversell, invalid side, non-positive quantity) return 4xx with a detail and leave cash and positions unchanged
+- test_api.py: GET /api/watchlist returns 200 with a JSON list of items carrying ticker and numeric price; on a fresh database the ten default tickers are present
+- test_api.py: POST /api/watchlist with a new valid ticker PYPL returns 200; a following GET /api/watchlist includes PYPL
 - test_api.py: POST /api/watchlist with an existing ticker creates no duplicate; DELETE /api/watchlist/{ticker} removes it; POST /api/chat with an empty message returns 422
+- test_api.py: POST /api/portfolio/trade with a valid buy of 1 AAPL returns 200 with a response decoding to an object whose ticker, side and quantity match the request; a following GET /api/portfolio shows the AAPL position
+- test_api.py (LLM_MOCK=true): POST /api/chat with "buy 1 AAPL" returns 200 with a decoded object containing a non-empty plain-text reply and an actions array holding one trade action with ok true, ticker AAPL, side buy, quantity 1
 - e2e.spec.ts golden path: load dashboard, buy a position, see it in positions table and heatmap, sell it, P&L history snapshot count advances
 - dashboard.spec.ts: heading, cash balance, connection indicator and all ten ticker rows visible; body background is dark; the eleven modules are in the DOM
 - Chromium run: the full Playwright run must print its final summary line (passed count equal to the total, 0 failed, 0 skipped) with no timeout; a run cut off mid-list is not evidence of success
 Assertions:
-- valid requests return exactly 200; invalid trade, watchlist and chat requests return 4xx (empty chat message exactly 422)
+- valid requests return exactly 200, including GET /api/watchlist, valid POST /api/watchlist (PYPL), valid POST /api/portfolio/trade and valid POST /api/chat; invalid trade, watchlist and chat requests return 4xx (empty chat message exactly 422)
+- GET /api/watchlist decoded JSON is a list where each item has ticker (string) and price (number)
+- POST /api/portfolio/trade valid buy decoded JSON has ticker "AAPL", side "buy", quantity 1 and a numeric price; cash_balance drops by quantity times that price on the next GET /api/portfolio
+- POST /api/chat valid message decoded JSON has reply as a non-empty string not starting with "{" and actions as an array; actions[0].type equals "trade", ok equals true, quantity equals 1
+- fresh database per run: the first GET /api/portfolio in a run returns cash_balance 10000 and no positions, and the watchlist returns exactly the ten default tickers, with no residue from a previous run
+- fixture (finally/test/fixtures/base.ts): the page fixture resolves only after the connection-status indicator reports connected (SSE open); a test never starts with the stream disconnected
+- Playwright webServer: the server is started with a fresh database (finally/db/finally.db removed) and Playwright waits for HTTP 200 on /api/health before the first test; relative page.goto and request calls resolve against baseURL; reuseExistingServer is false when CI is set
 - every 4xx body has a non-empty detail field; key order and whitespace are not compared
 - cash_balance and positions identical before and after each rejected trade
 - rendered text contains "FinAlly" and "$10,000" and the ten ticker symbols
 - body background-color luminance below 0.2
 - /api/portfolio/history length increases after the sell
 - zero console errors during load; Playwright final summary reports zero failed and zero skipped
+- harness: docker-compose.test.yml starts from a fresh finally-data volume and tears it down, so every run begins from the default seed
+- harness: webServer lifecycle in playwright.config.ts starts uvicorn, waits on /api/health, and uses baseURL for all relative navigation
