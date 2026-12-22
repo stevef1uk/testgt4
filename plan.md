@@ -1,39 +1,41 @@
 # Implementation plan
 
-Phase: watchlist-market-ui (Watchlist & Market UI). Only the 10 required paths for this phase are in scope. Bead IDs below come from `bd list --status=open --flat --limit=0 and `bd list --all --flat --limit=0` in this session.
+Phase: watchlist-market-ui (Watchlist & Market UI). Only the 10 required paths for this phase are in scope. Bead IDs below come from `bd list --status=open --flat --limit=0 in this session.
 
 ## Execution order
 
-Unresolved work runs first, then already-green beads. Dependencies are recorded in each block; any bead whose `Depends on:` names an open bead appears after that bead.
+Unresolved work runs first, then already-green beads.
 
-1. fin-dkk (test manifest) — open, no dependencies. Must land first so Playwright has a manifest.
-2. fin-3iv (page object) — open, depends on fin-dkk and fin-06t.
-3. fin-82q (spec) — in progress, depends on fin-dkk, fin-3iv, and fin-06t.
+1. fin-dkk (test manifest, `finally/test/package.json`) — in progress, no dependencies. Must land first so Playwright has a manifest.
+2. fin-3iv (page object, `finally/test/pages/watchlist.page.ts`) — open, depends on fin-dkk and fin-06t.
+3. fin-82q (spec, `finally/test/specs/watchlist.spec.ts`) — open, depends on fin-dkk, fin-3iv, and fin-06t.
 4. Closed beads (fin-lv6, fin-5g5, fin-cto, fin-a2d, fin-4t0, fin-06t, fin-o24) — already green, listed last with their dependency edges for reference.
 
 ## Bead map
 
 ### fin-dkk: finally/test/package.json
-- Scope: Test project manifest declaring Playwright and TypeScript dev dependencies and a `test` script.
+- Scope: Test project manifest declaring the Playwright and TypeScript dev dependencies and a `test` script.
 - Architecture: holds the Playwright config and specs under `finally/test/`.
 - Interfaces: `scripts.test` runs Playwright; `devDependencies` includes `@playwright/test` and `typescript`.
 - Depends on: <none>
-- Consumed by: fin-3iv, fin-82q (Playwright runner needs this manifest before any spec runs).
+- Consumed by: fin-3iv, fin-82q (the Playwright runner needs this manifest before any spec runs).
 - Acceptance:
   - Valid JSON with a `test` script and `@playwright/test` in devDependencies.
   - No runtime dependencies that the specs do not use (YAGNI).
 - Verify: `cd finally/test && node -e "JSON.parse(require('fs').readFileSync('package.json','utf8'))"`
 
 ### fin-3iv: finally/test/pages/watchlist.page.ts
-- Scope: Playwright page object for the watchlist UI with locators keyed on data-testid and aria-label values from the frontend-ui spec.
+- Scope: Playwright page object for the watchlist UI, with locators keyed on data-testid and aria-label values from the frontend-ui spec.
 - Architecture: exposes methods to add a ticker, remove a ticker, and read the displayed tickers.
 - Interfaces: class `WatchlistPage` with `addTicker(symbol)`, `removeTicker(symbol)`, `tickerRows()`.
-- Depends on: fin-dkk (test manifest and TypeScript config), fin-06t (locators match rendered attributes).
+- Depends on: fin-dkk (test manifest), fin-06t (locators match rendered attributes).
 - Consumed by: fin-82q.
 - Acceptance:
+  - Declares `export class WatchlistPage` in this file.
   - Locators use only data-testid or aria-label attributes.
   - Methods return Playwright locators or promises, not raw DOM.
-- Verify: `cd finally/test && npx tsc --noEmit -p .`
+  - No dependency on a tsconfig.json; this phase does not define one.
+- Verify: `test -f finally/test/pages/watchlist.page.ts && grep -q "export class WatchlistPage" finally/test/pages/watchlist.page.ts`
 
 ### fin-82q: finally/test/specs/watchlist.spec.ts
 - Scope: Playwright spec that adds and removes a ticker through the UI and verifies API state via `page.request` against `GET /api/watchlist`.
@@ -48,10 +50,10 @@ Unresolved work runs first, then already-green beads. Dependencies are recorded 
 - Verify: `cd finally/test && npx playwright test specs/watchlist.spec.ts` (requires the running app)
 
 ### fin-lv6: finally/backend/app/api/routes_watchlist.py
-- Scope: Watchlist router with `GET /api/watchlist`, `POST /api/watchlist` (body `{ticker}`), and `DELETE /api/watchlist/{ticker}`, per SPEC Watchlist section and architecture.md.
+- Scope: Watchlist router with `GET /api/watchlist`, `POST /api/watchlist` (body `{ticker}`), and `DELETE /api/watchlist/{ticker}`, per the SPEC Watchlist section and architecture.md.
 - Architecture: uses repository functions for persistence; schemas `WatchlistItem` and `WatchlistAddRequest` come from `finally/backend/app/api/schemas.py`.
 - Interfaces: router exposing the three routes above; GET returns current tickers with latest prices from the price cache.
-- Depends on: <none> for this phase (closed; green).
+- Depends on: <none> (closed; green).
 - Consumed by: fin-5g5, fin-06t.
 - Acceptance:
   - GET returns the ten seeded tickers with a price field for each.
