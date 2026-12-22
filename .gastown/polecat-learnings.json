@@ -40,13 +40,6 @@
       "updated_at": "2026-11-27T05:39:56Z"
     },
     {
-      "stack": "python",
-      "rule": "QA lesson: {\"summary\":\"Stage 1: the Docker Compose E2E harness cannot build, so the documented runtime smoke did not complete.\",\"findings...",
-      "source": "qa_rework",
-      "hits": 1,
-      "updated_at": "2026-12-22T15:43:48Z"
-    },
-    {
       "stack": "typescript",
       "rule": "QA lesson: tecture.md/SPEC.md",
       "source": "qa_rework",
@@ -60,6 +53,13 @@
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-12-22T16:00:22Z"
+    },
+    {
+      "stack": "python",
+      "rule": "QA lesson: {\"summary\":\"Stage 1: the Docker Compose E2E harness cannot run Playwright",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-12-22T21:28:32Z"
     }
   ]
 }
