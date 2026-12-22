@@ -99,3 +99,12 @@ This phase covers only the 10 `required_files` for Portfolio Visualisation & Tra
 ## Future considerations
 
 - Browser execution of the Playwright specs is deferred to the testing-release phase; this phase only reviews them statically.
+
+## Phase verification
+
+Owner map (existing beads, confirmed by planner scope check): PortfolioSummary.tsx → fin-ea7, TradingPanel.tsx → fin-lct, PositionsTable.tsx → fin-5zn, PnlChart.tsx → fin-e4w, PortfolioHeatmap.tsx → fin-3qu, test_trading_flow.py → fin-xvk, trade.page.ts → fin-8ch, portfolio.page.ts → fin-7xl, trading.spec.ts → fin-vh4, portfolio.spec.ts → fin-5cj.
+
+Active-phase verify command (run from town root, all checks must pass):
+
+```
+test -f finally/frontend/components/PortfolioSummary.tsx && test -f finally/frontend/components/TradingPanel.tsx && test -f finally/frontend/components/PositionsTable.tsx && test -f finally/frontend/components/PnlChart.tsx && test -f finally/frontend/components/PortfolioHeatmap.tsx && test -f finally/backend/tests/test_trading_flow.py && test -f finally/test/pages/trade.page.ts && test -f finally/test/pages/portfolio.page.ts && test -f finally/test/specs/trading.spec.ts && test -f finally/test/specs/portfolio.spec.ts && (cd finally/backend && uv run pytest tests/test_portfolio_api.py tests/test_trading_flow.py -q) && (cd finally/frontend && npm run build)
