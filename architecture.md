@@ -288,6 +288,8 @@ delivery_phases:
       - finally/test/package.json
     qa_verify_command: 'test -f finally/backend/app/api/routes_watchlist.py && test -f finally/backend/tests/test_watchlist_api.py && test -f finally/frontend/components/Header.tsx && test -f finally/frontend/components/Sidebar.tsx && test -f finally/frontend/components/MarketOverview.tsx && test -f finally/frontend/components/Watchlist.tsx && test -f finally/frontend/components/PriceChart.tsx && test -f finally/test/pages/watchlist.page.ts && test -f finally/test/specs/watchlist.spec.ts && test -f finally/test/package.json && (cd finally/backend && uv run pytest tests/test_watchlist_api.py -q) && (cd finally/frontend && npm run build)'
     depends_on: [database-portfolio-engine]
+    file_dependencies:
+      finally/test/specs/watchlist.spec.ts: [finally/test/pages/watchlist.page.ts, finally/test/package.json]
   - id: portfolio-visualisation-trading
     title: "Portfolio Visualisation & Trading"
     spec_focus: "Portfolio Visualisation & Trading"
@@ -375,7 +377,7 @@ SQLite schema in `finally/backend/app/db/schema.sql` and lazy seed in `finally/b
 `finally/backend/app/db/__init__.py` is the package marker for `finally/backend/app/db/`. `finally/backend/app/db/connection.py` (`get_connection`, `init_db`) is owned by this phase, as in SPEC. `finally/db/.gitkeep` (host-side volume placeholder) is owned by `project-foundation-support`. Repository CRUD for all six tables. Market-order trade engine with zero fees, weighted average cost, and no short selling; invalid trades return 4xx and leave state unchanged. Snapshots every 30s and after each trade. Startup wiring of `init_db` and the 30s snapshot loop in the `finally/backend/app/main.py` lifespan hook is owned by this phase (HTTP + entrypoint integration, items 2 and 4). Routes `GET /api/portfolio`, `POST /api/portfolio/trade`, `GET /api/portfolio/history`.
 
 ### watchlist-market-ui
-Routes `GET /api/watchlist`, `POST /api/watchlist`, `DELETE /api/watchlist/{ticker}`, with duplicate adds handled without duplicate rows. Frontend `Header`, `Sidebar`, `MarketOverview`, `Watchlist`, `PriceChart`, plus the watchlist page object and spec.
+Routes `GET /api/watchlist`, `POST /api/watchlist`, `DELETE /api/watchlist/{ticker}`, with duplicate adds handled without duplicate rows. Frontend `Header`, `Sidebar`, `MarketOverview`, `Watchlist`, `PriceChart`, plus the watchlist page object and spec. Its Chromium execution is verified by testing-release, which owns `finally/test/playwright.config.ts` (10-file limit for this phase).
 
 ### portfolio-visualisation-trading
 Frontend `PortfolioSummary`, `TradingPanel`, `PositionsTable`, `PnlChart`, `PortfolioHeatmap` with the spec `data-testid` values. Backend trading-flow tests. Trade and portfolio page objects and specs.

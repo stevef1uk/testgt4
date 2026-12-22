@@ -229,7 +229,13 @@
         "depends_on": [
           "database-portfolio-engine"
         ],
-        "spec_focus": "Watchlist & Market UI"
+        "spec_focus": "Watchlist & Market UI",
+        "file_dependencies": {
+          "finally/test/specs/watchlist.spec.ts": [
+            "finally/test/pages/watchlist.page.ts",
+            "finally/test/package.json"
+          ]
+        }
       },
       {
         "id": "portfolio-visualisation-trading",
