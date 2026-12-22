@@ -67,11 +67,24 @@ Scenarios:
 - test_portfolio.py: post-trade snapshot equals cash plus sum(quantity times price)
 - test_portfolio_api.py: POST /api/portfolio/trade returns 200 for a valid fill and 4xx for a rejected one with unchanged state
 - test_portfolio_api.py: GET /api/portfolio returns positions, cash, total value and unrealized P&L; GET /api/portfolio/history returns snapshots
+- test_portfolio.py: repository CRUD round-trips all six tables (users_profile, watchlist, positions, trades, portfolio_snapshots, chat_messages); read methods do not mutate state; snapshots are returned ordered by recorded_at
+- test_portfolio.py: get_connection returns sqlite3.Row rows and has PRAGMA foreign_keys enabled
+- test_portfolio.py: init_db is idempotent; a second call keeps one default user with cash 10000.0 and exactly ten watchlist tickers
+- test_portfolio.py: portfolio valuation skips a position with no cached price and still counts the other positions
+- test_portfolio_api.py: POST /api/portfolio/trade with a missing ticker, invalid side, or non-positive quantity returns 4xx and leaves positions and cash unchanged
+- test_portfolio_api.py: GET /api/portfolio/history returns snapshots in ascending recorded_at order after several trades
+- test_portfolio_api.py: app lifespan startup runs init_db and schedules the 30-second record_snapshot loop; shutdown cancels that task
 Assertions:
 - avg_cost equals the weighted average of fills
 - cash_balance equals 10000 minus quantity times fill price for a buy
 - rejected trade status is 4xx and positions and cash are unchanged
 - history list is non-empty and each entry has total_value and recorded_at
+- rejected trades for missing ticker, invalid side, or non-positive quantity return 4xx; positions and cash are identical before and after
+- history entries are ordered ascending by recorded_at
+- get_connection yields sqlite3.Row rows and PRAGMA foreign_keys returns 1
+- init_db second call leaves users_profile count at 1 and watchlist count at 10
+- valuation excludes the market value of a position without a cached price
+- lifespan startup invokes init_db and starts the 30-second snapshot task; shutdown cancels it
 
 ### watchlist-market-ui
 Requirement: watchlist routes GET, POST and DELETE /api/watchlist/{ticker} with duplicate adds not creating duplicate rows; Header, Sidebar, MarketOverview, Watchlist and PriceChart render live prices, support add and remove, and select a ticker.
