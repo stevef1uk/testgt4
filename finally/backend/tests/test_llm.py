@@ -14,7 +14,9 @@ from fastapi.testclient import TestClient
 
 from app.api import routes_chat
 from app.llm import chat_service
-from app.llm.parser import clean_reply
+from types import SimpleNamespace
+
+from app.llm.parser import clean_reply, parse_structured_reply
 from app.llm.prompts import SYSTEM_PROMPT, build_messages
 
 
@@ -86,7 +88,7 @@ def test_post_chat_returns_reply() -> None:
     assert resp.status_code == 200
     body = resp.json()
     assert body["reply"] == "Hello from the mock.\n\nBye"
-    assert body["executed"] == []
+    assert body["actions"] == []
 
 
 def test_post_chat_rejects_empty_message() -> None:
@@ -100,12 +102,19 @@ class _FakeRepo:
 
     def __init__(self, cash: float = 10000.0) -> None:
         self._cash = cash
+        self.watchlist_calls: list[tuple[str, str]] = []
 
     def list_positions(self) -> list[dict]:
         return []
 
     def get_cash_balance(self) -> float:
         return self._cash
+
+    def add_watchlist(self, ticker: str) -> None:
+        self.watchlist_calls.append(("add", ticker))
+
+    def remove_watchlist(self, ticker: str) -> None:
+        self.watchlist_calls.append(("remove", ticker))
 
 
 def _wired_app(completion_text: str) -> FastAPI:
@@ -128,8 +137,9 @@ def test_post_chat_trade_without_price_is_reported_not_executed() -> None:
     assert resp.status_code == 200
     body = resp.json()
     assert body["reply"] == "Order BUY 2 AAPL: executed."
-    assert len(body["executed"]) == 1
-    result = body["executed"][0]["result"]
+    assert len(body["actions"]) == 1
+    result = body["actions"][0]
+    assert result["type"] == "trade"
     assert result["ok"] is False
     assert "No price available" in result["error"]
 
@@ -141,7 +151,7 @@ def test_post_chat_invalid_trade_is_plain_text_and_not_executed() -> None:
     resp = client.post("/api/chat", json={"message": "hold", "history": []})
     assert resp.status_code == 200
     body = resp.json()
-    assert body["executed"] == []
+    assert body["actions"] == []
     assert "{" not in body["reply"]
 
 
@@ -151,11 +161,65 @@ def test_post_chat_malformed_json_returns_text_without_fences() -> None:
     resp = client.post("/api/chat", json={"message": "hi", "history": []})
     assert resp.status_code == 200
     body = resp.json()
-    assert body["executed"] == []
+    assert body["actions"] == []
     assert "```" not in body["reply"]
 
 
-def test_post_chat_watchlist_action_is_reported_as_not_executed() -> None:
+def _stub_trade(monkeypatch, ok: bool, error: str | None = None, price: float = 190.5) -> None:
+    """Replace the portfolio engine with a deterministic stub for route wiring tests."""
+
+    def fake_execute(repo, cache, ticker, quantity, side):  # noqa: ANN001
+        return SimpleNamespace(
+            ok=ok,
+            ticker=ticker,
+            side=side,
+            quantity=quantity,
+            price=price if ok else None,
+            error=error,
+        )
+
+    monkeypatch.setattr(routes_chat, "execute_trade", fake_execute)
+    monkeypatch.setattr(routes_chat, "record_snapshot", lambda repo, cache: None)
+
+
+def test_post_chat_buy_success_reports_filled_action(monkeypatch) -> None:
+    _stub_trade(monkeypatch, ok=True)
+    app = _wired_app('{"action": "buy", "ticker": "AAPL", "quantity": 2}')
+    client = TestClient(app)
+    resp = client.post("/api/chat", json={"message": "buy 2 AAPL", "history": []})
+    assert resp.status_code == 200
+    action = resp.json()["actions"][0]
+    assert action["type"] == "trade"
+    assert action["ok"] is True
+    assert action["side"] == "buy"
+    assert action["ticker"] == "AAPL"
+    assert action["quantity"] == 2.0
+
+
+def test_post_chat_sell_success_reports_filled_action(monkeypatch) -> None:
+    _stub_trade(monkeypatch, ok=True)
+    app = _wired_app('{"action": "sell", "ticker": "AAPL", "quantity": 1}')
+    client = TestClient(app)
+    resp = client.post("/api/chat", json={"message": "sell 1 AAPL", "history": []})
+    assert resp.status_code == 200
+    action = resp.json()["actions"][0]
+    assert action["ok"] is True
+    assert action["side"] == "sell"
+    assert action["quantity"] == 1.0
+
+
+def test_post_chat_insufficient_cash_is_reported_as_rejected(monkeypatch) -> None:
+    _stub_trade(monkeypatch, ok=False, error="Insufficient cash")
+    app = _wired_app('{"action": "buy", "ticker": "AAPL", "quantity": 1000}')
+    client = TestClient(app)
+    resp = client.post("/api/chat", json={"message": "buy 1000 AAPL", "history": []})
+    assert resp.status_code == 200
+    action = resp.json()["actions"][0]
+    assert action["ok"] is False
+    assert "Insufficient cash" in action["error"]
+
+
+def test_post_chat_watchlist_add_is_persisted() -> None:
     app = _wired_app(
         '{"reply": "Added", "watchlist_actions": [{"action": "add", "ticker": "PYPL"}]}'
     )
@@ -164,8 +228,58 @@ def test_post_chat_watchlist_action_is_reported_as_not_executed() -> None:
     assert resp.status_code == 200
     body = resp.json()
     assert body["reply"] == "Added"
-    assert body["executed"][0]["type"] == "watchlist"
-    assert body["executed"][0]["result"]["ok"] is False
+    assert body["actions"][0]["type"] == "watchlist"
+    assert body["actions"][0]["ok"] is True
+    assert app.state.repo.watchlist_calls == [("add", "PYPL")]
+
+
+def test_post_chat_watchlist_remove_is_persisted() -> None:
+    app = _wired_app(
+        '{"reply": "Removed", "watchlist_actions": [{"action": "remove", "ticker": "NFLX"}]}'
+    )
+    client = TestClient(app)
+    resp = client.post("/api/chat", json={"message": "remove NFLX", "history": []})
+    assert resp.status_code == 200
+    assert resp.json()["actions"][0]["ok"] is True
+    assert app.state.repo.watchlist_calls == [("remove", "NFLX")]
+
+
+def test_parser_reads_error_and_suggestion_keys() -> None:
+    assert parse_structured_reply('{"error": "Market closed"}').reply == "Market closed"
+    assert parse_structured_reply('{"suggestion": "Try again"}').reply == "Try again"
+
+
+def test_parser_reads_alternate_reply_keys() -> None:
+    assert parse_structured_reply('{"response": "R"}').reply == "R"
+    assert parse_structured_reply('{"message": "M"}').reply == "M"
+    assert parse_structured_reply('{"content": "C"}').reply == "C"
+
+
+def test_parser_extracts_json_object_embedded_in_prose() -> None:
+    parsed = parse_structured_reply('Sure thing! {"reply": "Done"} Anything else?')
+    assert parsed.reply == "Done"
+    assert "{" not in parsed.reply
+
+
+def test_parser_unwraps_stringified_json() -> None:
+    import json
+
+    stringified = json.dumps(json.dumps({"reply": "Unwrapped"}))
+    parsed = parse_structured_reply(stringified)
+    assert parsed.reply == "Unwrapped"
+    assert "{" not in parsed.reply
+
+
+def test_parser_action_shaped_json_becomes_confirmation() -> None:
+    parsed = parse_structured_reply('{"action": "buy", "ticker": "AAPL", "quantity": 2}')
+    assert parsed.reply == "Order BUY 2 AAPL: executed."
+    assert parsed.trade is not None
+
+
+def test_parser_malformed_input_does_not_raise() -> None:
+    parsed = parse_structured_reply('{"reply": "unterminated')
+    assert "{" not in parsed.reply or parsed.reply.startswith("{")
+    assert parse_structured_reply("}{ not json ]").reply != ""
 
 
 def test_call_llm_mock_mode_returns_mock_reply_without_network(monkeypatch) -> None:

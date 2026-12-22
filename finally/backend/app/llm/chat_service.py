@@ -25,6 +25,8 @@ class ChatResult:
     trade: dict[str, Any] | None = None
     watchlist_actions: list[dict[str, Any]] = field(default_factory=list)
     executed: list[dict[str, Any]] = field(default_factory=list)
+    # Flat per-action results: {"type": "trade"|"watchlist", **executor_result}.
+    actions: list[dict[str, Any]] = field(default_factory=list)
 
 
 def respond_structured(
@@ -44,16 +46,22 @@ def respond_structured(
     )
     parsed = parse_llm_reply(completion(messages))
     executed: list[dict[str, Any]] = []
+    actions: list[dict[str, Any]] = []
     if executor is not None:
         if parsed.trade is not None:
-            executed.append({"type": "trade", "result": executor({"type": "trade", **parsed.trade})})
+            result = executor({"type": "trade", **parsed.trade})
+            executed.append({"type": "trade", "result": result})
+            actions.append({"type": "trade", **result})
         for action in parsed.watchlist_actions:
-            executed.append({"type": "watchlist", "result": executor({"type": "watchlist", **action})})
+            result = executor({"type": "watchlist", **action})
+            executed.append({"type": "watchlist", "result": result})
+            actions.append({"type": "watchlist", **result})
     return ChatResult(
         reply=parsed.reply,
         trade=parsed.trade,
         watchlist_actions=parsed.watchlist_actions,
         executed=executed,
+        actions=actions,
     )
 
 

@@ -28,7 +28,7 @@ class ChatRequest(BaseModel):
 
 class ChatResponse(BaseModel):
     reply: str
-    executed: list[dict[str, Any]] = Field(default_factory=list)
+    actions: list[dict[str, Any]] = Field(default_factory=list)
 
 
 StateFn = Callable[[], tuple[Mapping[str, float], Mapping[str, Any]]]
@@ -72,8 +72,18 @@ def get_executor(request: Request) -> chat_service.ActionExecutor:
     cache = _get_cache(request)
 
     def _execute(action: dict[str, Any]) -> dict[str, Any]:
-        if action.get("type") != "trade":
-            return {"ok": False, "error": "watchlist actions are not executed yet"}
+        if action.get("type") == "watchlist":
+            ticker = str(action.get("ticker", "")).strip().upper()
+            verb = str(action.get("action", "")).strip().lower()
+            if not ticker:
+                return {"ok": False, "ticker": ticker, "side": verb, "error": "ticker is required"}
+            if verb == "add":
+                repo.add_watchlist(ticker)
+            elif verb == "remove":
+                repo.remove_watchlist(ticker)
+            else:
+                return {"ok": False, "ticker": ticker, "side": verb, "error": f"unsupported watchlist action: {verb}"}
+            return {"ok": True, "ticker": ticker, "side": verb, "error": None}
         result = execute_trade(
             repo,
             cache,
@@ -106,4 +116,4 @@ def post_chat(
     result = chat_service.respond_structured(
         completion, body.history, body.message, prices, portfolio, executor
     )
-    return ChatResponse(reply=result.reply, executed=result.executed)
+    return ChatResponse(reply=result.reply, actions=result.actions)

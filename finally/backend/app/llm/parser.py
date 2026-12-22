@@ -15,7 +15,8 @@ from typing import Any
 _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _EXTRA_BLANK_LINES = re.compile(r"\n{3,}")
 _FENCE_MARK = re.compile(r"```[A-Za-z0-9_-]*")
-_REPLY_KEYS = ("reply", "response", "message", "content")
+_REPLY_KEYS = ("reply", "response", "message", "content", "error", "suggestion")
+_DECODER = json.JSONDecoder()
 _TRADE_ACTIONS = frozenset({"buy", "sell"})
 
 
@@ -79,20 +80,53 @@ def _from_object(data: dict[str, Any]) -> ParsedReply:
     return ParsedReply(reply=clean_reply(text), trade=trade, watchlist_actions=watchlist)
 
 
-def parse_llm_reply(raw: str | None) -> ParsedReply:
+def _decode_object(body: str) -> tuple[dict[str, Any] | None, str]:
+    """Find a JSON object in model output.
+
+    Unwraps stringified JSON, then falls back to the first JSON object embedded
+    in surrounding prose. Returns (object or None, text to use when no object).
+    """
+    candidate: Any = body
+    for _ in range(2):
+        if not isinstance(candidate, str):
+            break
+        try:
+            candidate = json.loads(candidate)
+        except ValueError:
+            break
+    if isinstance(candidate, dict):
+        return candidate, body
+    text = candidate if isinstance(candidate, str) else body
+    for index, char in enumerate(text):
+        if char != "{":
+            continue
+        try:
+            obj, _end = _DECODER.raw_decode(text, index)
+        except ValueError:
+            continue
+        if isinstance(obj, dict):
+            return obj, text
+    return None, text
+
+
+def parse_structured_reply(raw: str | None) -> ParsedReply:
     """Parse raw model output into reply text plus optional actions.
 
-    Fenced JSON is unwrapped. Valid JSON objects yield their reply text and
-    trade/watchlist actions. Anything else (malformed JSON, plain text) is
-    returned as clean text with fence markers removed and no actions.
+    Fenced JSON, stringified JSON, and a JSON object embedded in prose are all
+    handled. Reply text is taken from reply/response/message/content/error/
+    suggestion keys; trade actions become a confirmation string. Malformed or
+    plain input is returned as clean text with fence markers removed. Never
+    raises.
     """
     if not raw:
         return ParsedReply(reply="")
     body = clean_reply(_FENCE_MARK.sub("", raw))
-    try:
-        data = json.loads(body)
-    except ValueError:
-        return ParsedReply(reply=body)
-    if not isinstance(data, dict):
-        return ParsedReply(reply=body)
+    data, text = _decode_object(body)
+    if data is None:
+        return ParsedReply(reply=clean_reply(text))
     return _from_object(data)
+
+
+def parse_llm_reply(raw: str | None) -> ParsedReply:
+    """Backward-compatible alias for parse_structured_reply."""
+    return parse_structured_reply(raw)

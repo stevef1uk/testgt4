@@ -13,34 +13,42 @@ export type ChatMessage = {
   role: "user" | "assistant";
   content: string;
   fills?: TradeFill[];
+  failures?: string[];
 };
 
-type ExecutedAction = {
+type ChatAction = {
   type: string;
-  result: {
-    ok: boolean;
-    ticker?: string;
-    side?: string;
-    quantity?: number;
-    price?: number | null;
-    error?: string | null;
-  };
+  ok: boolean;
+  ticker?: string;
+  side?: string;
+  quantity?: number;
+  price?: number | null;
+  error?: string | null;
 };
 
 type ChatResponse = {
   reply: string;
-  executed?: ExecutedAction[];
+  actions?: ChatAction[];
 };
 
-function toFills(executed: ExecutedAction[] | undefined): TradeFill[] {
-  return (executed ?? [])
-    .filter((a) => a.type === "trade" && a.result?.ok)
+function toFills(actions: ChatAction[] | undefined): TradeFill[] {
+  return (actions ?? [])
+    .filter((a) => a.type === "trade" && a.ok)
     .map((a) => ({
-      ticker: String(a.result.ticker ?? ""),
-      side: String(a.result.side ?? ""),
-      quantity: Number(a.result.quantity ?? 0),
-      price: a.result.price ?? null,
+      ticker: String(a.ticker ?? ""),
+      side: String(a.side ?? ""),
+      quantity: Number(a.quantity ?? 0),
+      price: a.price ?? null,
     }));
+}
+
+function toFailures(actions: ChatAction[] | undefined): string[] {
+  return (actions ?? [])
+    .filter((a) => !a.ok)
+    .map((a) => {
+      const label = `${String(a.type).toUpperCase()} ${String(a.ticker ?? "").toUpperCase()}`.trim();
+      return `Action rejected: ${label}: ${a.error ?? "unknown error"}`;
+    });
 }
 
 type ChatAssistantProps = {
@@ -76,7 +84,12 @@ export default function ChatAssistant({ apiBase = "" }: ChatAssistantProps) {
       const data: ChatResponse = await res.json();
       setMessages((prev) => [
         ...prev,
-        { role: "assistant", content: data.reply, fills: toFills(data.executed) },
+        {
+          role: "assistant",
+          content: data.reply,
+          fills: toFills(data.actions),
+          failures: toFailures(data.actions),
+        },
       ]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Chat request failed");
@@ -95,6 +108,11 @@ export default function ChatAssistant({ apiBase = "" }: ChatAssistantProps) {
               <span key={j} data-testid="trade-fill" className="block text-sm">
                 ✓ Trade Fill: {f.side.toUpperCase()} {f.quantity} {f.ticker}
                 {f.price != null ? ` @ $${f.price.toFixed(2)}` : ""}
+              </span>
+            ))}
+            {m.failures?.map((msg, j) => (
+              <span key={`fail-${j}`} role="alert" className="block text-sm text-red-600">
+                {msg}
               </span>
             ))}
           </li>
