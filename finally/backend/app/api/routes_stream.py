@@ -14,7 +14,8 @@ router = APIRouter()
 @router.get("/api/stream/prices")
 async def stream_prices(request: Request) -> StreamingResponse:
     """Stream live price updates as Server-Sent Events."""
-    cache: PriceCache = request.app.state.price_cache
+    state = request.app.state
+    cache: PriceCache = getattr(state, "price_cache", None) or getattr(state, "cache")
     return StreamingResponse(
         price_event_stream(cache),
         media_type="text/event-stream",

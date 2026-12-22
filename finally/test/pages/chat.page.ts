@@ -14,7 +14,7 @@ export class ChatPage {
 
   constructor(page: Page) {
     this.page = page;
-    this.input = page.getByLabel("Chat message");
+    this.input = page.getByLabel("Chat message", { exact: true });
     this.sendButton = page.getByRole("button", { name: "Send" });
     this.messages = page.getByRole("list", { name: "Chat messages" }).getByRole("listitem");
     this.alert = page.getByRole("alert");

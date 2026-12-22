@@ -12,6 +12,8 @@ services:
       - "8010:8010"
     environment:
       - PORT=8010
+      - LLM_MOCK=true
+      - START_MARKET_TASK=1
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8010/api/health"]
       interval: 5s

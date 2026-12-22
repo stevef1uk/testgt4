@@ -100,6 +100,7 @@ export default function ChatAssistant({ apiBase = "" }: ChatAssistantProps) {
 
   return (
     <section aria-label="AI assistant">
+      {messages.length > 0 && (
       <ul aria-label="Chat messages">
         {messages.map((m, i) => (
           <li key={i} data-role={m.role}>
@@ -118,6 +119,7 @@ export default function ChatAssistant({ apiBase = "" }: ChatAssistantProps) {
           </li>
         ))}
       </ul>
+      )}
       {error && <p role="alert">{error}</p>}
       <form onSubmit={send}>
         <input

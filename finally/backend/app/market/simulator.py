@@ -27,6 +27,12 @@ DEFAULT_SEED_PRICES: Dict[str, float] = {
 DEFAULT_DRIFT: Dict[str, float] = {t: 0.02 for t in DEFAULT_SEED_PRICES}
 DEFAULT_VOLATILITY: Dict[str, float] = {t: 0.25 for t in DEFAULT_SEED_PRICES}
 
+# Each simulator step represents this many seconds of simulated market time.
+# Without it, a 500ms wall-clock step would be a ~6e-9 slice of a trading year
+# and would never move a cent at 2-decimal display precision.
+SIMULATED_STEP_SECONDS = 60.0
+TRADING_YEAR_SECONDS = 252.0 * 6.5 * 3600.0
+
 # Correlated groups: tickers in the same group share a common market factor.
 TECH_GROUP = {"AAPL", "GOOGL", "MSFT", "AMZN", "TSLA", "NVDA", "META", "NFLX"}
 
@@ -95,7 +101,7 @@ class SimulatorProvider(MarketDataProvider):
     def step(self) -> None:
         """Advance every watched ticker by one GBM step."""
         market_shock = self._rng.gauss(0.0, 1.0)
-        dt = self._interval / (252.0 * 6.5 * 3600.0)  # fraction of a trading year
+        dt = SIMULATED_STEP_SECONDS / TRADING_YEAR_SECONDS  # fraction of a trading year
         sqrt_dt = math.sqrt(dt)
         for ticker in list(self._tickers):
             price = self._prices.get(ticker, DEFAULT_SEED_PRICES.get(ticker, 100.0))

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -11,7 +12,7 @@ from fastapi import FastAPI, Response
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import router
+from app.api import include_routers, router
 
 
 def _record_baseline_snapshot(db_path: Path) -> None:
@@ -39,18 +40,38 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     here uses an empty cache so it values cash only.
     """
     from app.db.connection import default_db_path, init_db
+    from app.market import select_provider
     from app.market.cache import PriceCache
+    from app.market.poller import run_market_task
     from app.portfolio.repository import PortfolioRepository
+
+    include_routers(app)
 
     db_path = default_db_path()
     init_db(db_path)
     _record_baseline_snapshot(db_path)
-    app.state.repository = PortfolioRepository(db_path)
-    app.state.price_cache = PriceCache()
+    repo = PortfolioRepository(db_path)
+    cache = PriceCache()
+    app.state.repository = repo
+    app.state.price_cache = cache
+
+    market_task = None
+    if os.environ.get("START_MARKET_TASK") == "1":
+        # Populate the price cache from the watchlist so trades/SSE have quotes.
+        provider = select_provider(cache)
+        for row in repo.list_watchlist():
+            provider.add_ticker(str(row["ticker"]))
+        market_task = asyncio.create_task(run_market_task(provider, cache))
     try:
         yield
     finally:
-        app.state.repository.close()
+        if market_task is not None:
+            market_task.cancel()
+            try:
+                await market_task
+            except (asyncio.CancelledError, Exception):
+                pass
+        repo.close()
 
 
 def _resolve_frontend_out_dir() -> Path:

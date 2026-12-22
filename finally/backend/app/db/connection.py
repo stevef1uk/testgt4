@@ -14,6 +14,7 @@ rules live here.
 
 from __future__ import annotations
 
+import os
 import sqlite3
 from pathlib import Path
 
@@ -38,6 +39,10 @@ def default_db_path() -> Path:
     Resolved relative to the repository root (``finally/``) so the layout
     matches SPEC regardless of the current working directory.
     """
+    env_value = os.environ.get("DATABASE_PATH")
+    if env_value:
+        return Path(env_value).expanduser()
+
     backend_dir = Path(__file__).resolve().parents[2]  # finally/backend
     finally_dir = backend_dir.parent  # finally
     return finally_dir / "db" / "finally.db"

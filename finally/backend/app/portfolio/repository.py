@@ -10,12 +10,56 @@ initialisation (schema + seed) through ``app.db.connection.init_db``.
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 from typing import Any
 
 from app.db.connection import get_connection, init_db
 
 DEFAULT_USER_ID = "default"
+
+
+class _Result:
+    """Materialised query result so cursor iteration stays inside the lock."""
+
+    __slots__ = ("_rows", "lastrowid")
+
+    def __init__(self, rows: list[Any], lastrowid: int | None) -> None:
+        self._rows = rows
+        self.lastrowid = lastrowid
+
+    def fetchone(self) -> Any:
+        return self._rows[0] if self._rows else None
+
+    def fetchall(self) -> list[Any]:
+        return self._rows
+
+
+class _LockedConnection:
+    """Serialises access to a single SQLite connection across threads.
+
+    FastAPI runs sync handlers in a threadpool; a single sqlite3 connection
+    must not be operated on concurrently or it raises "bad parameter or other
+    API misuse".
+    """
+
+    def __init__(self, conn: Any) -> None:
+        self._conn = conn
+        self._lock = threading.RLock()
+
+    def execute(self, sql: str, parameters: Any = ()) -> _Result:
+        with self._lock:
+            cur = self._conn.execute(sql, parameters)
+            rows = cur.fetchall() if cur.description is not None else []
+            return _Result(list(rows), cur.lastrowid)
+
+    def commit(self) -> None:
+        with self._lock:
+            self._conn.commit()
+
+    def close(self) -> None:
+        with self._lock:
+            self._conn.close()
 
 
 class PortfolioRepository:
@@ -25,7 +69,7 @@ class PortfolioRepository:
         self.db_path = Path(db_path)
         self.user_id = user_id
         init_db(self.db_path)
-        self._conn = get_connection(self.db_path)
+        self._conn = _LockedConnection(get_connection(self.db_path))
 
     # ------------------------------------------------------------------
     # lifecycle

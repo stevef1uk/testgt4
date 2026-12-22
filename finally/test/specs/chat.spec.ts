@@ -7,7 +7,7 @@ test.describe("AI chat assistant", () => {
     const assistant = page.getByLabel("AI assistant");
     await expect(assistant).toBeVisible();
 
-    const input = assistant.getByLabel("Chat message");
+    const input = assistant.getByLabel("Chat message", { exact: true });
     const message = "What is my cash balance?";
     await input.fill(message);
 

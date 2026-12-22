@@ -38,12 +38,22 @@ router = APIRouter(prefix="/api", tags=["portfolio"])
 # dependency resolution (app state wiring, with lazy defaults)
 # ----------------------------------------------------------------------
 def _get_repo(request: Request) -> PortfolioRepository:
-    repo: PortfolioRepository = request.app.state.repository
+    state = request.app.state
+    repo = getattr(state, "repository", None)
+    if repo is None:
+        repo = getattr(state, "repo", None)
+    if repo is None:
+        raise HTTPException(status_code=503, detail="portfolio storage unavailable")
     return repo
 
 
 def _get_cache(request: Request) -> PriceCache:
-    cache: PriceCache = request.app.state.price_cache
+    state = request.app.state
+    cache = getattr(state, "price_cache", None)
+    if cache is None:
+        cache = getattr(state, "cache", None)
+    if cache is None:
+        raise HTTPException(status_code=503, detail="price cache unavailable")
     return cache
 
 

@@ -44,26 +44,46 @@ export default function Home() {
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
   const [selectedTicker, setSelectedTicker] = useState<string | null>(null);
   const [watchlist, setWatchlist] = useState<WatchlistRow[]>([]);
+  const [portfolioRefreshKey, setPortfolioRefreshKey] = useState(0);
+
+  const loadWatchlist = useCallback(async (): Promise<void> => {
+    try {
+      const response = await fetch("/api/watchlist", { cache: "no-store" });
+      if (!response.ok) return;
+      const items = (await response.json()) as WatchlistApiItem[];
+      setWatchlist(items.map(toWatchlistRow));
+    } catch {
+      // Connection status already reports backend failures.
+    }
+  }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    const loadWatchlist = async (): Promise<void> => {
-      try {
-        const response = await fetch("/api/watchlist", { cache: "no-store" });
-        if (!response.ok) return;
-        const items = (await response.json()) as WatchlistApiItem[];
-        if (!cancelled) setWatchlist(items.map(toWatchlistRow));
-      } catch {
-        // Connection status already reports backend failures.
-      }
-    };
     void loadWatchlist();
-    const timer = setInterval(() => void loadWatchlist(), 5000);
+    const timer = setInterval(() => void loadWatchlist(), 1000);
     return () => {
-      cancelled = true;
       clearInterval(timer);
     };
-  }, []);
+  }, [loadWatchlist]);
+
+  const addTicker = useCallback(
+    async (ticker: string): Promise<void> => {
+      await fetch("/api/watchlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ticker }),
+      });
+      await loadWatchlist();
+    },
+    [loadWatchlist],
+  );
+
+  const removeTicker = useCallback(
+    async (ticker: string): Promise<void> => {
+      await fetch(`/api/watchlist/${ticker}`, { method: "DELETE" });
+      await loadWatchlist();
+    },
+    [loadWatchlist],
+  );
 
   const checkHealth = useCallback(async (): Promise<void> => {
     setStatus("connecting");
@@ -96,7 +116,7 @@ export default function Home() {
       />
 
       <section aria-label="Account summary" className="p-4">
-        <h2 className="text-base font-semibold">FinAlly — Account summary</h2>
+        <h2 className="text-base font-semibold">Account summary</h2>
         <p>
           Cash: <strong>$10,000</strong>
         </p>
@@ -121,6 +141,8 @@ export default function Home() {
             rows={watchlist}
             selectedTicker={selectedTicker}
             onSelect={setSelectedTicker}
+            onAdd={addTicker}
+            onRemove={removeTicker}
           />
         </Sidebar>
 
@@ -131,17 +153,23 @@ export default function Home() {
             onSelect={setSelectedTicker}
           />
           <PriceChart ticker={selectedTicker} points={[]} />
-          <PortfolioSummary />
-          <PositionsTable />
-          <PortfolioHeatmap />
-          <PnlChart />
+          <PortfolioSummary key={`summary-${portfolioRefreshKey}`} />
+          <PositionsTable key={`positions-${portfolioRefreshKey}`} />
+          <PortfolioHeatmap key={`heatmap-${portfolioRefreshKey}`} />
+          <PnlChart key={`pnl-${portfolioRefreshKey}`} />
           <TradingPanel
             defaultTicker={selectedTicker ?? ""}
-            onTraded={() => void checkHealth()}
+            onTraded={() => {
+              setPortfolioRefreshKey((k) => k + 1);
+              void loadWatchlist();
+            }}
           />
           <ChatAssistant />
         </div>
       </div>
+      <footer className="px-4 pb-4 text-xs text-slate-500">
+        FinAlly · simulated trading dashboard
+      </footer>
     </main>
   );
 }

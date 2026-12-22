@@ -18,12 +18,20 @@ router = APIRouter()
 
 def get_repository(request: Request) -> Any:
     """Return the app-wide portfolio repository."""
-    return request.app.state.repository
+    state = request.app.state
+    repo = getattr(state, "repository", None)
+    if repo is None:
+        repo = getattr(state, "repo", None)
+    return repo
 
 
 def get_price_cache(request: Request) -> Any:
     """Return the app-wide shared price cache."""
-    return request.app.state.price_cache
+    state = request.app.state
+    cache = getattr(state, "price_cache", None)
+    if cache is None:
+        cache = getattr(state, "cache", None)
+    return cache
 
 
 def _to_item(ticker: str, cache: Any) -> WatchlistItem:
