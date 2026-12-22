@@ -1,0 +1,62 @@
+/*
+ * Application polish: price flash keyframes and scrollbar styling.
+ * Tailwind @theme tokens live in globals.css; this file holds
+ * non-token effects only. Colors stay within the dark-theme palette
+ * (background ~#0d1117, muted slate borders, accent #ecad0a,
+ * blue #209dd7, purple #753991).
+ */
+
+/* Price flash: applied briefly when a price ticks up or down. */
+@keyframes price-flash-up {
+  0% {
+    background-color: rgba(32, 157, 215, 0.35);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes price-flash-down {
+  0% {
+    background-color: rgba(117, 57, 145, 0.45);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.price-up {
+  animation: price-flash-up 600ms ease-out;
+}
+
+.price-down {
+  animation: price-flash-down 600ms ease-out;
+}
+
+/* Scrollbars: thin, dark, slate-tinted to match the theme. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #334155 #0d1117;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0d1117;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: #334155;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: #475569;
+}
+
+::-webkit-scrollbar-corner {
+  background: #0d1117;
+}

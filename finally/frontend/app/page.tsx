@@ -1,6 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import ChatAssistant from "../components/ChatAssistant";
+import { Header } from "../components/Header";
+import { MarketOverview } from "../components/MarketOverview";
+import PnlChart from "../components/PnlChart";
+import PortfolioHeatmap from "../components/PortfolioHeatmap";
+import PortfolioSummary from "../components/PortfolioSummary";
+import PositionsTable from "../components/PositionsTable";
+import { PriceChart } from "../components/PriceChart";
+import { Sidebar } from "../components/Sidebar";
+import TradingPanel from "../components/TradingPanel";
+import { Watchlist } from "../components/Watchlist";
 
 type ConnectionStatus = "connecting" | "connected" | "error";
 
@@ -8,8 +19,11 @@ interface HealthResponse {
   status?: string;
 }
 
+const STARTING_CASH = 10000;
+
 export default function Home() {
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
+  const [selectedTicker, setSelectedTicker] = useState<string | null>(null);
 
   const checkHealth = useCallback(async (): Promise<void> => {
     setStatus("connecting");
@@ -34,16 +48,20 @@ export default function Home() {
   }, [checkHealth]);
 
   return (
-    <main>
-      <header>
-        <h1>FinAlly</h1>
-      </header>
-      <section aria-label="Account summary">
+    <main className="min-h-screen bg-[#0d1117] text-slate-200">
+      <Header
+        totalValue={STARTING_CASH}
+        cashBalance={STARTING_CASH}
+        connected={status === "connected"}
+      />
+
+      <section aria-label="Account summary" className="p-4">
         <p>
-          Cash: <strong>$10,000</strong>
+          Cash: <strong>${STARTING_CASH.toLocaleString("en-US")}</strong>
         </p>
       </section>
-      <section aria-label="Backend connection status">
+
+      <section aria-label="Backend connection status" className="px-4">
         <p>
           <span aria-hidden="true">●</span> Backend connection: {status}
         </p>
@@ -55,6 +73,34 @@ export default function Home() {
           Check connection
         </button>
       </section>
+
+      <div className="grid grid-cols-1 gap-4 p-4 lg:grid-cols-[320px_1fr]">
+        <Sidebar title="Watchlist">
+          <Watchlist
+            rows={[]}
+            selectedTicker={selectedTicker}
+            onSelect={setSelectedTicker}
+          />
+        </Sidebar>
+
+        <div className="flex flex-col gap-4">
+          <MarketOverview
+            quotes={[]}
+            selectedTicker={selectedTicker}
+            onSelect={setSelectedTicker}
+          />
+          <PriceChart ticker={selectedTicker} points={[]} />
+          <PortfolioSummary />
+          <PositionsTable />
+          <PortfolioHeatmap />
+          <PnlChart />
+          <TradingPanel
+            defaultTicker={selectedTicker ?? ""}
+            onTraded={() => void checkHealth()}
+          />
+          <ChatAssistant />
+        </div>
+      </div>
     </main>
   );
 }
