@@ -65,13 +65,34 @@ Assertions:
 - each data: JSON decodes to an object with keys ticker, price, previous_price, change, change_percent, timestamp, direction
 
 ### database-portfolio-engine
-Requirement: Repository CRUD for six tables; market-order trade engine with zero fees, weighted average cost, no short selling, invalid trades return 4xx and leave state unchanged; snapshots every 30s and after each trade; routes GET /api/portfolio, POST /api/portfolio/trade, GET /api/portfolio/history.
-Level: integration
-Test file: finally/backend/tests/test_portfolio_api.py
-Bead ID: pending
+Requirement: Repository CRUD for six tables (repository.py, fin-f91); market-order trade engine with zero fees, weighted average cost, no short selling, invalid trades return 4xx and leave state unchanged (engine.py, fin-8x5); snapshots every 30s and after each trade (snapshots.py, fin-t3i); routes GET /api/portfolio, POST /api/portfolio/trade, GET /api/portfolio/history (routes_portfolio.py, fin-126; schemas fin-7ip; connection fin-1lq).
+Level: unit
+Test file: finally/backend/tests/test_portfolio.py
+Bead ID: fin-chp (test file; source beads fin-8x5, fin-t3i, fin-f91, fin-1lq)
 Phase: database-portfolio-engine
 Scenarios:
-- buy then sell updates cash, positions, and realized math per weighted average cost (see test_portfolio.py for unit math)
+- init_db on an empty path creates six tables and the default seed; calling it twice adds no duplicate rows
+- repository CRUD round-trips positions, trades, snapshots, and watchlist rows
+- buy with insufficient cash raises a rejection and leaves cash and positions unchanged
+- sell above held quantity is rejected with no state change
+- weighted average cost updates correctly across two buys at different prices
+- selling the full position deletes the position row
+- record_snapshot computes cash plus marked-to-market positions and writes one snapshot row per call
+Assertions:
+- cash after buy equals previous cash minus quantity times price with zero fees
+- weighted average cost matches expected value after two buys
+- each rejection path asserts unchanged cash and positions, not only the happy path
+- snapshot total_value equals cash plus sum of quantity times price
+- run with: cd finally/backend && uv run pytest tests/test_portfolio.py -q
+
+### database-portfolio-engine
+Requirement: HTTP routes GET /api/portfolio returns cash, positions with unrealized P&L and total value; POST /api/portfolio/trade returns 4xx for rejected trades with state unchanged; GET /api/portfolio/history returns snapshots ordered by time (routes_portfolio.py, fin-126).
+Level: integration
+Test file: finally/backend/tests/test_portfolio_api.py
+Bead ID: fin-lv4 (test file; source beads fin-126, fin-7ip, fin-f91, fin-8x5, fin-t3i)
+Phase: database-portfolio-engine
+Scenarios:
+- buy then sell updates cash, positions, and realized math per weighted average cost (unit math lives in test_portfolio.py)
 - selling more than owned returns 4xx and state is unchanged
 - buying with insufficient cash returns 4xx and state is unchanged
 - POST /api/portfolio/trade records a snapshot; GET /api/portfolio/history returns snapshots
@@ -79,9 +100,9 @@ Scenarios:
 Assertions:
 - trade response status 200 on valid trades, 4xx on rejected trades
 - cash after buy equals previous cash minus quantity times price with zero fees
-- weighted average cost matches expected value after two buys
 - history list length increases after each trade
 - rejected trade leaves cash and positions unchanged
+- run with: cd finally/backend && uv run pytest tests/test_portfolio_api.py -q
 
 ### watchlist-market-ui
 Requirement: Routes GET /api/watchlist, POST /api/watchlist {ticker}, DELETE /api/watchlist/{ticker}; duplicate adds create no duplicate rows; Header, Sidebar, MarketOverview, Watchlist, PriceChart frontend modules with watchlist page object and spec.
