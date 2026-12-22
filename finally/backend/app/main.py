@@ -39,11 +39,18 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     here uses an empty cache so it values cash only.
     """
     from app.db.connection import default_db_path, init_db
+    from app.market.cache import PriceCache
+    from app.portfolio.repository import PortfolioRepository
 
     db_path = default_db_path()
     init_db(db_path)
     _record_baseline_snapshot(db_path)
-    yield
+    app.state.repository = PortfolioRepository(db_path)
+    app.state.price_cache = PriceCache()
+    try:
+        yield
+    finally:
+        app.state.repository.close()
 
 
 def _resolve_frontend_out_dir() -> Path:

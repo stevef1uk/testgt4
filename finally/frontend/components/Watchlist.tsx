@@ -59,6 +59,12 @@ export function Watchlist({ rows, selectedTicker, onSelect, onAdd, onRemove }: W
     }
   }, [rows]);
 
+  useEffect(() => {
+    if (Object.keys(flash).length === 0) return;
+    const timer = setTimeout(() => setFlash({}), 1000);
+    return () => clearTimeout(timer);
+  }, [flash]);
+
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const ticker = draft.trim().toUpperCase();
@@ -106,13 +112,14 @@ export function Watchlist({ rows, selectedTicker, onSelect, onAdd, onRemove }: W
               </button>
               <div className="flex items-center gap-3">
                 <span
-                  className={
+                  data-testid={`watchlist-price-${row.ticker}`}
+                  className={`transition-colors duration-700 ${
                     flash[row.ticker] === "up"
                       ? "text-green-400"
                       : flash[row.ticker] === "down"
                         ? "text-red-400"
                         : directionClass(row.direction)
-                  }
+                  }`}
                 >
                   {"$" + priceFormat.format(row.price)}
                 </span>
