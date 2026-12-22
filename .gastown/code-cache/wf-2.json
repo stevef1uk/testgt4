@@ -310,5 +310,61 @@
     "validated_at": "2026-12-22T10:21:23Z",
     "created_at": "2026-12-22T10:21:23Z",
     "design_fingerprint": "1b899ba6a02e5b10318ebf87f350ede4"
+  },
+  "8:finally/backend/app/api/__init__.py": {
+    "content": "from fastapi import APIRouter\n\nfrom app.api.routes_chat import router as chat_router\nfrom app.api.routes_portfolio import router as portfolio_router\nfrom app.api.routes_watchlist import router as watchlist_router\n\nrouter = APIRouter()\nrouter.include_router(watchlist_router)\nrouter.include_router(portfolio_router)\nrouter.include_router(chat_router)\n\n\n@router.get(\"/api/health\")\ndef health() -\u003e dict[str, str]:\n    \"\"\"Read-only health check for Docker/deployment.\"\"\"\n    return {\"status\": \"ok\"}",
+    "md5": "3f96a63c74c530560dcd11e0dfdb0770",
+    "validated": true,
+    "validated_at": "2026-12-22T10:32:13Z",
+    "created_at": "2026-12-22T10:32:13Z",
+    "design_fingerprint": "1b899ba6a02e5b10318ebf87f350ede4"
+  },
+  "8:finally/backend/app/api/routes_portfolio.py": {
+    "content": "\"\"\"Portfolio routes (docs/specs/api-contracts.md §1).\n\nImplements exactly the canonical routes:\n\n- ``GET  /api/portfolio``\n- ``POST /api/portfolio/trade``\n- ``GET  /api/portfolio/history``\n\nThe repository and price cache are required from the FastAPI app state\n(``app.state.repo`` / ``app.state.cache``), wired at application startup.\nNo SQL and no trade math live here —\nthose are delegated to ``app.portfolio.repository`` / ``engine`` / ``snapshots``.\n\"\"\"\n\nfrom __future__ import annotations\n\nfrom typing import Any\n\nfrom fastapi import APIRouter, HTTPException, Request\n\nfrom app.api.schemas import (\n    HistoryPoint,\n    HistoryResponse,\n    PortfolioPosition,\n    PortfolioResponse,\n    TradeRequest,\n    TradeResponse,\n)\nfrom app.market.cache import PriceCache\nfrom app.portfolio.engine import execute_trade\nfrom app.portfolio.repository import PortfolioRepository\nfrom app.portfolio.snapshots import compute_total_value, record_snapshot\n\nrouter = APIRouter(prefix=\"/api\", tags=[\"portfolio\"])\n\n\n# ----------------------------------------------------------------------\n# dependency resolution (app state wiring, with lazy defaults)\n# ----------------------------------------------------------------------\ndef _get_repo(request: Request) -\u003e PortfolioRepository:\n    repo: PortfolioRepository = request.app.state.repository\n    return repo\n\n\ndef _get_cache(request: Request) -\u003e PriceCache:\n    cache: PriceCache = request.app.state.price_cache\n    return cache\n\n\n# ----------------------------------------------------------------------\n# serialization helpers\n# ----------------------------------------------------------------------\ndef _price_for(cache: PriceCache, ticker: str, fallback: float) -\u003e float:\n    quote = cache.get(ticker)\n    if quote is not None:\n        price = quote.get(\"price\")\n        if price is not None and price \u003e 0:\n            return float(price)\n    return float(fallback)\n\n\ndef _build_positions(repo: PortfolioRepository, cache: PriceCache) -\u003e list[PortfolioPosition]:\n    entries: list[PortfolioPosition] = []\n    for row in repo.list_positions():\n        ticker = str(row[\"ticker\"])\n        quantity = float(row[\"quantity\"])\n        avg_cost = float(row[\"avg_cost\"])\n        current_price = _price_for(cache, ticker, avg_cost)\n        unrealized_pnl = (current_price - avg_cost) * quantity\n        change_percent = (\n            ((current_price - avg_cost) / avg_cost * 100.0) if avg_cost else 0.0\n        )\n        entries.append(\n            PortfolioPosition(\n                ticker=ticker,\n                quantity=quantity,\n                avg_cost=avg_cost,\n                current_price=current_price,\n                unrealized_pnl=unrealized_pnl,\n                change_percent=change_percent,\n            )\n        )\n    return entries\n\n\n# ----------------------------------------------------------------------\n# routes\n# ----------------------------------------------------------------------\n@router.get(\"/portfolio\", response_model=PortfolioResponse)\ndef get_portfolio(request: Request) -\u003e PortfolioResponse:\n    \"\"\"Return cash balance, total value, unrealized P\u0026L and positions.\"\"\"\n    repo = _get_repo(request)\n    cache = _get_cache(request)\n\n    positions = _build_positions(repo, cache)\n    cash_balance = float(repo.get_cash_balance())\n    total_value = compute_total_value(repo, cache)\n    unrealized_pnl = sum(pos.unrealized_pnl for pos in positions)\n\n    return PortfolioResponse(\n        cash_balance=cash_balance,\n        total_value=total_value,\n        unrealized_pnl=unrealized_pnl,\n        positions=positions,\n    )\n\n\n@router.post(\"/portfolio/trade\", response_model=TradeResponse)\ndef post_trade(payload: TradeRequest, request: Request) -\u003e TradeResponse:\n    \"\"\"Execute a market order at the cached price and record a snapshot.\"\"\"\n    repo = _get_repo(request)\n    cache = _get_cache(request)\n\n    result: Any = execute_trade(repo, cache, payload.ticker, payload.quantity, payload.side)\n    if not result.ok:\n        raise HTTPException(status_code=400, detail=result.error or \"Trade rejected\")\n\n    total_value = record_snapshot(repo, cache)\n\n    return TradeResponse(\n        ticker=result.ticker,\n        side=result.side,\n        quantity=float(result.quantity),\n        price=float(result.price),\n        status=\"filled\",\n        cash_balance=float(result.cash_balance) if result.cash_balance is not None else None,\n        total_value=total_value,\n    )\n\n\n@router.get(\"/portfolio/history\", response_model=HistoryResponse)\ndef get_history(request: Request) -\u003e HistoryResponse:\n    \"\"\"Return timestamped portfolio value snapshots ordered chronologically.\"\"\"\n    repo = _get_repo(request)\n    snapshots = [\n        HistoryPoint(recorded_at=str(row[\"recorded_at\"]), total_value=float(row[\"total_value\"]))\n        for row in repo.list_snapshots()\n    ]\n    return HistoryResponse(snapshots=snapshots)",
+    "md5": "c2b99e7458e8244296d58dff43fa240b",
+    "validated": true,
+    "validated_at": "2026-12-22T10:32:38Z",
+    "created_at": "2026-12-22T10:32:38Z",
+    "design_fingerprint": "1b899ba6a02e5b10318ebf87f350ede4"
+  },
+  "8:finally/planning/PLAN.md": {
+    "content": "# Project Foundation Support Plan\n\n## Scope\n\nDeliver the support artifacts required for local development, database\ninitialization, cross-platform lifecycle commands, and CI validation.\n\n## Acceptance\n\n- The checked-in `.env` contains only non-secret development defaults.\n- The SQLite schema initializes idempotently with the SPEC-defined default\n  account and ten-ticker watchlist.\n- The database directory is retained with `.gitkeep`.\n- macOS and Windows scripts use the configured backend host and port.\n- `.gitignore` excludes generated local state without hiding required source\n  artifacts.\n- CI validates the support files and schema module.\n\n## Verification\n\ntest -f finally/planning/PLAN.md\ntest -f finally/scripts/start_mac.sh\ntest -f finally/scripts/stop_mac.sh\ntest -f finally/scripts/start_windows.ps1\ntest -f finally/scripts/stop_windows.ps1\ntest -f finally/.env\ntest -f finally/.gitignore\ntest -f finally/.github/workflows/ci.yml\ntest -f finally/db/.gitkeep\ntest -f finally/backend/db/schema.py",
+    "md5": "23be10e6bada02a980150f43e6ca2518",
+    "validated": true,
+    "validated_at": "2026-12-22T10:31:30Z",
+    "created_at": "2026-12-22T10:31:30Z",
+    "design_fingerprint": "1b899ba6a02e5b10318ebf87f350ede4"
+  },
+  "8:finally/test/api/helpers.ts": {
+    "content": "import type { APIRequestContext } from '@playwright/test';\n\n/**\n * API helpers for the FinAlly e2e suite. Endpoint shapes come from the\n * backend routes (/api/health, /api/portfolio, /api/watchlist).\n */\n\nexport async function getHealth(request: APIRequestContext): Promise\u003cnumber\u003e {\n  const response = await request.get('/api/health');\n  return response.status();\n}\n\nexport async function getPortfolio(request: APIRequestContext): Promise\u003cunknown\u003e {\n  const response = await request.get('/api/portfolio');\n  return response.json();\n}\n\nexport async function getWatchlist(request: APIRequestContext): Promise\u003cunknown\u003e {\n  const response = await request.get('/api/watchlist');\n  return response.json();\n}",
+    "md5": "32ecdb76ef2740711fdcfc9bb4e768b7",
+    "validated": true,
+    "validated_at": "2026-12-22T10:33:04Z",
+    "created_at": "2026-12-22T10:33:04Z",
+    "design_fingerprint": "1b899ba6a02e5b10318ebf87f350ede4"
+  },
+  "8:finally/test/docker-compose.test.yml": {
+    "content": "# Docker compose test harness for single-container rig\n# Template variables: playwright-go-test:latest, /app, npx playwright test --project=chromium --config=test/playwright.config.ts, http://app:8010, 8010, .., \"CMD\", \"curl\", \"-f\", \"http://localhost:8010/api/health\", PORT=8010\n# App runs in its own container; Playwright reaches it over the internal compose network.\n# Multi-stage Dockerfile is used to pre-install npm dependencies.\n# Source files are mounted via volumes so test changes don't require image rebuilds.\n\nservices:\n  app:\n    build:\n      context: ..\n    ports:\n      - \"8010:8010\"\n    environment:\n      - PORT=8010\n    healthcheck:\n      test: [\"CMD\", \"curl\", \"-f\", \"http://localhost:8010/api/health\"]\n      interval: 5s\n      timeout: 5s\n      retries: 20\n\n  playwright:\n    build:\n      context: ..\n      dockerfile: Dockerfile.playwright\n      target: playwright\n    working_dir: /app\n    depends_on:\n      app:\n        condition: service_healthy\n    environment:\n      - BASE_URL=http://app:8010\n      - CI=1\n      - PLAYWRIGHT_HTML_OPEN=never\n    volumes:\n      - ../:/src:ro\n    command: sh -c \"tar -C /src --exclude=./node_modules --exclude=./.git --exclude=./playwright-report --exclude=./test-results -cf - . | tar -C /app -xf - \u0026\u0026 npx playwright test --project=chromium --config=test/playwright.config.ts\"\n",
+    "md5": "99236e5f606a5a78d7ee1abc526950a1",
+    "validated": true,
+    "validated_at": "2026-12-22T10:31:30Z",
+    "created_at": "2026-12-22T10:31:30Z",
+    "design_fingerprint": "1b899ba6a02e5b10318ebf87f350ede4"
+  },
+  "8:finally/test/fixtures/base.ts": {
+    "content": "import { test as base, expect } from '@playwright/test';\nimport { DashboardPage } from '../pages/dashboard.page';\n\n/**\n * Shared Playwright fixtures for the FinAlly e2e suite.\n * `dashboard` provides a DashboardPage already navigated to \"/\".\n */\ntype FinAllyFixtures = {\n  dashboard: DashboardPage;\n};\n\nexport const test = base.extend\u003cFinAllyFixtures\u003e({\n  dashboard: async ({ page }, use) =\u003e {\n    const dashboard = new DashboardPage(page);\n    await dashboard.goto();\n    await use(dashboard);\n  },\n});\n\nexport { expect };",
+    "md5": "71b30edeedf54be51a71b42374b78a00",
+    "validated": true,
+    "validated_at": "2026-12-22T10:33:13Z",
+    "created_at": "2026-12-22T10:33:13Z",
+    "design_fingerprint": "1b899ba6a02e5b10318ebf87f350ede4"
+  },
+  "8:finally/test/pages/dashboard.page.ts": {
+    "content": "import { type Locator, type Page, expect } from '@playwright/test';\n\n/**\n * Page object for the FinAlly dashboard (single-page app served at \"/\").\n * Selectors are intentionally limited to role-based locators; add DOM-specific\n * locators only when they are documented in architecture.md / SPEC.md.\n */\nexport class DashboardPage {\n  readonly page: Page;\n  readonly heading: Locator;\n\n  constructor(page: Page) {\n    this.page = page;\n    this.heading = page.getByRole('heading').first();\n  }\n\n  async goto(): Promise\u003cvoid\u003e {\n    await this.page.goto('/');\n  }\n\n  async expectLoaded(): Promise\u003cvoid\u003e {\n    await expect(this.heading).toBeVisible();\n  }\n}",
+    "md5": "da82d9f3a786aa9857aae74e242fb64f",
+    "validated": true,
+    "validated_at": "2026-12-22T10:32:54Z",
+    "created_at": "2026-12-22T10:32:54Z",
+    "design_fingerprint": "1b899ba6a02e5b10318ebf87f350ede4"
   }
 }

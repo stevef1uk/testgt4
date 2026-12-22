@@ -38,12 +38,12 @@ router = APIRouter(prefix="/api", tags=["portfolio"])
 # dependency resolution (app state wiring, with lazy defaults)
 # ----------------------------------------------------------------------
 def _get_repo(request: Request) -> PortfolioRepository:
-    repo: PortfolioRepository = request.app.state.repo
+    repo: PortfolioRepository = request.app.state.repository
     return repo
 
 
 def _get_cache(request: Request) -> PriceCache:
-    cache: PriceCache = request.app.state.cache
+    cache: PriceCache = request.app.state.price_cache
     return cache
 
 
