@@ -2,16 +2,10 @@
 
 Active phase: testing-release (Testing & Release). This plan covers only the nine paths in required_files. Later phases get their own beads. Unresolved beads are listed first so the shared verification gate is driven by remaining work.
 
-## Bead map
+Phase verification (shared gate for this phase):
+`test -f finally/planning/PLAN.md && test -f finally/test/playwright.config.ts && test -f finally/test/docker-compose.test.yml && test -f finally/test/pages/dashboard.page.ts && test -f finally/test/fixtures/base.ts && test -f finally/test/api/helpers.ts && test -f finally/backend/tests/test_api.py && test -f finally/test/e2e.spec.ts && test -f finally/test/specs/dashboard.spec.ts && (cd finally/backend && LLM_MOCK=true uv run pytest -q) && (cd finally/test && npm install --ignore-scripts && npx playwright test --project=chromium)`
 
-### fin-93c: finally/test/playwright.config.ts
-- Scope: Playwright configuration for the e2e suite. Test match covers e2e.spec.ts and specs/**/*.spec.ts. Chromium project uses the Desktop Chrome device. Workers are 1 and fullyParallel is false.
-- Architecture: testing-and-e2e.md (Playwright layout and base URL). Config lives under finally/test/.
-- Interfaces: default export defineConfig({ testDir, testMatch, use: { baseURL, trace }, webServer, projects }).
-- Depends on: <none>
-- Consumed by: finally/test/docker-compose.test.yml, finally/test/e2e.spec.ts, finally/test/specs/dashboard.spec.ts
-- Acceptance: baseURL defaults to http://127.0.0.1:8010 and honours BASE_URL. When BASE_URL is set, webServer is undefined. Retries are 1 when CI is set. The html reporter is configured with open never.
-- Verify: cd finally/test && npm install --ignore-scripts && npx playwright test --project=chromium --list
+## Bead map
 
 ### fin-yon: finally/test/docker-compose.test.yml
 - Scope: Compose harness with an app service built from finally/Dockerfile on port 8010 and a playwright service that runs the suite against http://app:8010. A named volume finally-data gives a fresh database per run.
@@ -21,6 +15,15 @@ Active phase: testing-release (Testing & Release). This plan covers only the nin
 - Consumed by: the testing-release QA gate.
 - Acceptance: app healthcheck polls /api/health until status 200. playwright waits on app service_healthy. Environment sets BASE_URL, LLM_MOCK=true and START_MARKET_TASK=1. The playwright command runs npx playwright test --project=chromium --config=test/playwright.config.ts.
 - Verify: docker compose -f finally/test/docker-compose.test.yml config
+
+### fin-93c: finally/test/playwright.config.ts
+- Scope: Playwright configuration for the e2e suite. Test match covers e2e.spec.ts and specs/**/*.spec.ts. Chromium project uses the Desktop Chrome device. Workers are 1 and fullyParallel is false.
+- Architecture: testing-and-e2e.md (Playwright layout and base URL). Config lives under finally/test/.
+- Interfaces: default export defineConfig({ testDir, testMatch, use: { baseURL, trace }, webServer, projects }).
+- Depends on: <none>
+- Consumed by: finally/test/docker-compose.test.yml, finally/test/e2e.spec.ts, finally/test/specs/dashboard.spec.ts
+- Acceptance: baseURL defaults to http://127.0.0.1:8010 and honours BASE_URL. When BASE_URL is set, webServer is undefined. Retries are 1 when CI is set. The html reporter is configured with open never.
+- Verify: cd finally/test && npm install --ignore-scripts && npx playwright test --project=chromium
 
 ### fin-zxx: finally/planning/PLAN.md
 - Scope: Planning artifact for the active phase. It records the bead map and acceptance criteria.
@@ -64,7 +67,7 @@ Active phase: testing-release (Testing & Release). This plan covers only the nin
 - Interfaces: pytest test functions only.
 - Depends on: backend app routes (earlier phases)
 - Consumed by: testing-release QA gate.
-- Acceptance: /api/health returns status ok. Tests run with LLM_MOCK=true.
+- Acceptance: GET /api/health returns 200 with status ok; core endpoints are asserted for HTTP status codes, JSON response shapes, and non-2xx error responses; tests run with LLM_MOCK=true.
 - Verify: cd finally/backend && LLM_MOCK=true uv run pytest -q
 
 ### fin-ylu: finally/test/e2e.spec.ts
@@ -73,7 +76,7 @@ Active phase: testing-release (Testing & Release). This plan covers only the nin
 - Interfaces: Playwright test file; imports from fixtures/base.ts.
 - Depends on: finally/test/fixtures/base.ts (fin-l9y), finally/test/api/helpers.ts (fin-fnl)
 - Consumed by: finally/test/playwright.config.ts
-- Acceptance: spec runs under the chromium project and uses the dashboard fixture.
+- Acceptance: one golden-path test: buy a ticker, observe position and heatmap update, sell, and confirm the portfolio history snapshot advances; runs under chromium and uses the dashboard fixture.
 - Verify: cd finally/test && npx playwright test e2e.spec.ts --project=chromium
 
 ### fin-73f: finally/test/specs/dashboard.spec.ts
