@@ -24,6 +24,9 @@ async def price_event_stream(
     """
     while True:
         quotes = cache.all()
+        if not quotes:
+            # Heartbeat comment keeps the SSE body flowing before quotes exist.
+            yield ": keepalive\n\n"
         for quote in quotes.values():
             data = json.dumps(quote)
             yield f"event: price\ndata: {data}\n\n"
