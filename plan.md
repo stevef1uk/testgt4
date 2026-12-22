@@ -2,54 +2,66 @@
 
 ## Scope
 
-This phase covers exactly the nine `testing-release` required paths. Bead IDs come from `bd list --limit=0 ` output in this session. No beads are created or deleted for this phase. Three beads are open (fin-437, fin-6n4, fin-ylu). Six are closed from earlier attempts (fin-zxx, fin-q4v, fin-l9y, fin-fnl, fin-a45, fin-73f). Closed status does not waive acceptance: each path must still pass the shared gate.
+This phase covers exactly the nine `testing-release` required paths. Bead IDs come from `bd list --limit=0 --all` output in this session. No beads are created or deleted for this phase.
 
-Shared gate (the only accepted phase proof):
+Bead status at planning time:
+- Open: fin-6n4 (`finally/test/docker-compose.test.yml`), fin-ylu (`finally/test/e2e.spec.ts`)
+- In progress: fin-437 (`finally/test/playwright.config.ts`)
+- Closed (must still pass the gate): fin-zxx, fin-q4v, fin-l9y, fin-fnl, fin-a45, fin-73f
 
-`(cd finally/backend && LLM_MOCK=true uv run pytest -q) && (cd finally/test && npm install --ignore-scripts && npx playwright test --project=chromium)`
+Closed status does not waive acceptance. Every bead must pass the full phase verification command below.
 
-Partial spec runs, `--list` parses, and type checks alone do not satisfy the gate.
+## Phase verification command (complete)
 
-## Queue order
+Every bead's `Verify:` is this single command, run from the rig root:
 
-Unresolved work runs first, then already-closed artifacts. Dependencies are expressed with `Depends on:`.
+`test -f finally/planning/PLAN.md && test -f finally/test/playwright.config.ts && test -f finally/test/docker-compose.test.yml && test -f finally/test/pages/dashboard.page.ts && test -f finally/test/fixtures/base.ts && test -f finally/test/api/helpers.ts && test -f finally/backend/tests/test_api.py && test -f finally/test/e2e.spec.ts && test -f finally/test/specs/dashboard.spec.ts && (cd finally/backend && LLM_MOCK=true uv run pytest -q) && (cd finally/test && npm install --ignore-scripts && npx playwright test --project=chromium --project=chromium-e2e)`
 
-1. fin-437, fin-6n4, fin-ylu (open)
-2. fin-zxx, fin-q4v, fin-l9y, fin-fnl, fin-a45, fin-73f (closed; re-verified by the gate)
+Partial spec runs, `--list` parses, and type checks alone do not satisfy the gate. The Playwright step must include both projects so the mutating golden path runs.
 
 ## Isolation requirement
 
-Every spec file starts from the $10,000 seed. The shared SQLite DB is seeded once per webServer run, so earlier specs must not deplete cash for later ones (for example `Insufficient cash`). The polecat chooses one mechanism that matches architecture.md and the SPEC testing section:
-- a per-run fresh DB path configured in `finally/test/playwright.config.ts`, or
-- a fixture in `finally/test/fixtures/base.ts` that re-seeds state before each test.
+Every spec starts from the $10,000 seed on a fresh DB. Mechanism (all within this phase's files, no reset route):
+1. `finally/test/playwright.config.ts` webServer removes `../db/finally.db` once at the start of each run, so the backend re-seeds at startup. `reuseExistingServer` is false under CI.
+2. Playwright projects order execution. Project `chromium` runs the read-only specs (`specs/dashboard.spec.ts`). Project `chromium-e2e` declares `dependencies: ['chromium']` and runs `e2e.spec.ts`, the only file that buys and sells. With `workers: 1` and `fullyParallel: false`, all read-only first-load assertions run before any cash mutation.
+3. `finally/test/specs/dashboard.spec.ts` must stay read-only: no trades, no watchlist writes.
+4. The docker compose harness uses a fresh `finally-data` volume per run and `down -v` at teardown, matching the isolation contract in SPEC.
 
-The mechanism must not change `finally/test/specs/*` files outside this phase's required paths. Verification is the full gate from a clean DB.
+No per-test reseed is used, because no reset contract exists in architecture.md.
+
+## Queue order
+
+Unresolved work runs first, then closed artifacts. Dependencies use `Depends on:`.
+
+1. fin-437 (in progress), fin-6n4 (open), fin-ylu (open)
+2. fin-zxx, fin-q4v, fin-l9y, fin-fnl, fin-a45, fin-73f (closed; re-verified by the gate)
 
 ## Bead map
 
 ### fin-437: finally/test/playwright.config.ts
-- Scope: Chromium project; `testMatch` covers `e2e.spec.ts` and `specs/**/*.spec.ts`; webServer rebuilds the frontend and starts uvicorn on port 8010; owns the per-run DB reset path for the isolation requirement.
+- Scope: projects `chromium` (testMatch `specs/**/*.spec.ts`) and `chromium-e2e` (testMatch `e2e.spec.ts`, `dependencies: ['chromium']`); `workers: 1`; `fullyParallel: false`; webServer removes the DB, rebuilds the frontend, and starts uvicorn on port 8010.
 - Architecture: testing-and-e2e config section.
-- Interfaces: default export from `defineConfig`; `baseURL` from `BASE_URL`, defaulting to `http://127.0.0.1:8010`.
-- Depends on: `finally/test/fixtures/base.ts` (fin-l9y).
-- Consumed by: fin-6n4.
-- Acceptance: `workers: 1`; `reuseExistingServer` is false under CI; `webServer.url` is `/api/health`; the DB starts from the $10,000 seed for the full run.
-- Verify: `(cd finally/test && npm install --ignore-scripts && npx playwright test --project=chromium)`. The `--list` form is rejected and must not be used.
+- Interfaces: default export from `defineConfig`; `baseURL` from `BASE_URL`, default `http://127.0.0.1:8010`.
+- Depends on: none (fixtures are imported by specs, not by config).
+- Consumed by: fin-6n4, fin-ylu, fin-73f.
+- Acceptance: `retries` is 1 under CI; `reuseExistingServer` is `!process.env.CI`; `webServer.url` is `http://127.0.0.1:8010/api/health`; running `--project=chromium-e2e` runs after the read-only project.
+- Verify: full phase verification command.
 
 ### fin-6n4: finally/test/docker-compose.test.yml
-- Scope: multi-service compose harness. The `app` service runs the built image; the `playwright` service reaches it over the internal network. The healthcheck uses Python `urllib`, not curl.
+- Scope: `app` service built from `finally/Dockerfile`; `playwright` service reaches `app` over the internal network; named volume `finally-data`.
 - Architecture: testing-and-e2e harness section; Phase 8 deliverable.
-- Interfaces: service `app` on port 8010; env `PORT`, `LLM_MOCK`, `START_MARKET_TASK`; named volume `finally-data`.
+- Interfaces: service `app` on port 8010; env `PORT`, `LLM_MOCK`, `START_MARKET_TASK`; healthcheck via Python `urllib` against `/api/health`.
 - Depends on: `finally/Dockerfile`, `finally/test/playwright.config.ts` (fin-437).
-- Consumed by: fin-ylu (`finally/test/e2e.spec.ts`), fin-73f (`finally/test/specs/dashboard.spec.ts`).
-- Acceptance: `app` reaches healthy; the `playwright` service runs `npx playwright test --project=chromium`; `down -v` removes the volume so each run starts from the seed.
-- Verify: `docker compose -f finally/test/docker-compose.test.yml config` validates, followed by the full gate.
+- Consumed by: fin-ylu.
+- Acceptance: `app` reaches healthy; the `playwright` command runs both `--project=chromium --project=chromium-e2e`; `down -v` removes the volume so each run starts from the seed.
+- Verify: full phase verification command, plus `docker compose -f finally/test/docker-compose.test.yml config` validates.
 
 ### fin-zxx: finally/planning/PLAN.md
 - Scope: this planning document, kept consistent with the Bead map above.
 - Architecture: planning artifact for the active phase.
-- Acceptance: lists every testing-release `required_files` path exactly once, each with a real bead ID from `bd list`.
-- Verify: `test -f finally/planning/PLAN.md`.
+- Depends on: none.
+- Acceptance: lists every testing-release `required_files` path exactly once, each with a real bead ID from `bd list --limit=0`.
+- Verify: full phase verification command.
 
 ### fin-q4v: finally/test/pages/dashboard.page.ts
 - Scope: `DashboardPage` with `goto`, `expectLoaded`, and locators for heading, cash, and connection indicator; exports `DEFAULT_TICKERS` (ten symbols).
@@ -57,49 +69,49 @@ The mechanism must not change `finally/test/specs/*` files outside this phase's 
 - Depends on: none.
 - Consumed by: fin-l9y, fin-73f, fin-ylu.
 - Acceptance: `expectLoaded` asserts the FinAlly heading, `$10,000` cash, a connection indicator, and all ten default tickers.
-- Verify: full gate.
+- Verify: full phase verification command.
 
 ### fin-l9y: finally/test/fixtures/base.ts
-- Scope: extends Playwright `test` with a `dashboard` fixture that navigates to `/` and waits for the SSE connection. Owns the per-test re-seed if the isolation mechanism uses fixtures.
+- Scope: extends Playwright `test` with a `dashboard` fixture that navigates to `/` and waits for the SSE connection.
 - Architecture: shared fixtures section.
 - Depends on: fin-q4v.
-- Consumed by: fin-437, fin-73f, fin-ylu.
+- Consumed by: fin-73f, fin-ylu.
 - Acceptance: waits up to 15s for a connected or live indicator before handing the page to the test.
-- Verify: full gate.
+- Verify: full phase verification command.
 
 ### fin-fnl: finally/test/api/helpers.ts
-- Scope: REST helpers for `GET /api/portfolio` and `GET /api/watchlist`, and for comparing positions and cash. Also used for trade and heatmap reads in the golden path.
+- Scope: REST helpers for `GET /api/portfolio` and `GET /api/watchlist`, plus trade and snapshot reads used by the golden path.
 - Architecture: API helpers section.
 - Depends on: none.
-- Consumed by: fin-ylu, fin-73f.
+- Consumed by: fin-ylu.
 - Acceptance: each helper returns parsed JSON and throws on non-2xx responses.
-- Verify: full gate.
+- Verify: full phase verification command.
 
 ### fin-a45: finally/backend/tests/test_api.py
 - Scope: pytest coverage of the HTTP surface: health, portfolio, watchlist, and trade routes.
 - Architecture: backend test section.
 - Depends on: backend routes from earlier phases.
 - Acceptance: `LLM_MOCK=true uv run pytest -q` passes.
-- Verify: `cd finally/backend && LLM_MOCK=true uv run pytest -q`, followed by the full gate.
+- Verify: full phase verification command.
 
 ### fin-ylu: finally/test/e2e.spec.ts
-- Scope: top-level end-to-end golden path, run against a fresh DB.
+- Scope: top-level golden path, run in project `chromium-e2e` after the read-only project, against the fresh DB. This is the only file in the phase that mutates cash.
 - Architecture: e2e spec section.
-- Depends on: fin-l9y, fin-fnl, fin-q4v (via fixtures).
+- Depends on: fin-437 (projects), fin-l9y, fin-fnl, fin-q4v.
 - Acceptance:
-  - Load the dashboard via the shared `dashboard` fixture; verify `/api/health` and the seeded $10,000 state.
-  - Buy shares of a default ticker through the trading panel; verify the new position appears in the positions table and in the portfolio heatmap, and that cash decreases.
-  - Sell some or all of that position; verify the position is reduced or removed, cash is restored by the sale proceeds, and the heatmap updates.
-  - Confirm the P&L snapshot advances after the trades (the latest snapshot total differs from the value read before the buy).
-- Verify: full gate.
+  - Load the dashboard via the `dashboard` fixture; verify `/api/health` and the seeded $10,000 state.
+  - Buy shares of a default ticker through the trading panel; verify the position appears in the positions table and the heatmap, and that cash decreases.
+  - Sell some or all of that position; verify the position is reduced or removed, cash rises by the proceeds, and the heatmap updates.
+  - Verify the P&L snapshot advances after the trades (latest total differs from the value read before the buy).
+- Verify: full phase verification command.
 
 ### fin-73f: finally/test/specs/dashboard.spec.ts
-- Scope: first-load dashboard assertions and the `/api/health` response.
+- Scope: first-load dashboard assertions and the `/api/health` response. Read-only.
 - Architecture: dashboard spec section.
-- Depends on: fin-q4v, fin-l9y.
-- Acceptance: the first-load test asserts heading, cash, connection indicator, and ten tickers; the health test expects status 200 with `status: ok`.
-- Verify: full gate.
+- Depends on: fin-q4v, fin-l9y, fin-437 (runs in project `chromium`).
+- Acceptance: the first-load test asserts heading, `$10,000` cash, connection indicator, and ten tickers with rendered text; the health test expects status 200 with `status: ok`. No trades or watchlist writes.
+- Verify: full phase verification command.
 
 ## Future considerations
 
-Items outside Phase 8 are deferred to their own phases. They are not added to any bead here.
+Items outside Phase 8 belong to their own phases and are not added to any bead here.
