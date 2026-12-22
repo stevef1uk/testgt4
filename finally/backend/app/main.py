@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
-import contextlib
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -18,23 +16,12 @@ from app.api import router
 
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Create the shared price cache and run the market data task.
+    """Application lifespan hook for the project-foundation phase.
 
-    Market imports are lazy so the foundation import path stays free of
-    ``app.market`` dependencies.
+    Market wiring (PriceCache, provider selection, background market task)
+    is owned by core-market-infrastructure and is intentionally absent here.
     """
-    from app.market import PriceCache, run_market_task, select_provider
-
-    cache = PriceCache()
-    provider = select_provider(cache)
-    app.state.price_cache = cache
-    task = asyncio.create_task(run_market_task(provider, cache))
-    try:
-        yield
-    finally:
-        task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await task
+    yield
 
 
 def _resolve_frontend_out_dir() -> Path:
