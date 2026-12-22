@@ -40,14 +40,6 @@
       "updated_at": "2026-11-27T05:39:56Z"
     },
     {
-      "stack": "typescript",
-      "rule": "QA lesson: tecture.md/SPEC.md",
-      "source": "qa_rework",
-      "bead_path": "finally/test/specs/dashboard.spec.ts",
-      "hits": 1,
-      "updated_at": "2026-12-22T15:55:43Z"
-    },
-    {
       "stack": "python",
       "rule": "QA lesson: {\"summary\":\"Stage 1: the required verification command passed (254 backend tests and 35 Chromium tests), but the Docker Compos...",
       "source": "qa_rework",
@@ -60,6 +52,13 @@
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-12-22T21:28:32Z"
+    },
+    {
+      "stack": "python",
+      "rule": "QA lesson: {\"summary\":\"Stage 1 failed: the Docker Compose E2E run exits with status 1, despite the host pytest and Playwright checks pass...",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-12-22T21:37:58Z"
     }
   ]
 }
