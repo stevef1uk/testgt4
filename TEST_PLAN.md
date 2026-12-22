@@ -152,15 +152,51 @@ Assertions:
 Requirement: full verification passes: backend pytest with LLM_MOCK=true and the Chromium project with zero failed and zero skipped tests; the golden path runs buy, watch, sell and snapshot advance; the dashboard shows real content.
 Level: ui
 Test file: finally/test/e2e.spec.ts
-Bead ID: pending
+Bead ID: fin-r9v
 Phase: testing-release
 Scenarios:
 - load dashboard; FinAlly heading, $10,000 cash, connection-status and ten tickers visible
 - buy a position; it appears in the positions table and heatmap
 - sell it; P&L history snapshot count advances
-- dashboard.spec.ts covers composition and dark background
-- backend: test_api.py covers status codes, response shapes and error handling
+
+
 Assertions:
 - rendered text matches $10,000 and the ten ticker symbols
 - /api/portfolio/history length increases after the sell
 - zero failed, zero skipped, zero console errors
+
+### testing-release
+Requirement: GET /api/health, GET/POST/DELETE /api/watchlist, GET /api/portfolio, POST /api/portfolio/trade, GET /api/portfolio/history and POST /api/chat return the status codes, response shapes and 4xx error handling defined in docs/specs/api-contracts.md.
+Level: integration
+Test file: finally/backend/tests/test_api.py
+Bead ID: fin-a45
+Phase: testing-release
+Scenarios:
+- GET /api/health returns 200 with decoded body {"status": "ok"}
+- GET /api/portfolio returns cash balance, total value, unrealized P&L and a positions list whose items carry ticker, quantity, avg cost, current price, unrealized P&L and % change
+- GET /api/portfolio/history returns snapshot items with a timestamp and total_value, in ascending order
+- POST /api/portfolio/trade with insufficient cash, overselling, invalid side, or non-positive quantity returns 4xx with an explanatory message and leaves positions and cash unchanged
+- POST /api/watchlist with an existing ticker does not create a duplicate row; DELETE /api/watchlist/{ticker} removes the ticker
+- POST /api/chat with an empty message returns 422
+Assertions:
+- valid requests return exactly 200; invalid trade, watchlist and chat requests return 4xx (chat empty message exactly 422)
+- decoded JSON keys and value types match schemas.py contracts; key order and whitespace are not compared
+- every 4xx body carries a non-empty detail field
+- cash_balance and positions are identical before and after each rejected trade
+- GET / route is covered by test_health.py, not duplicated here
+
+### testing-release
+Requirement: the dashboard renders real content in a browser: FinAlly heading, $10,000 cash, connection status and the ten default tickers, with a dark background.
+Level: ui
+Test file: finally/test/specs/dashboard.spec.ts
+Bead ID: fin-03k
+Phase: testing-release
+Scenarios:
+- load the dashboard; the FinAlly heading, cash balance, connection-status indicator and all ten default ticker rows are visible
+- the page body uses a dark background color
+- the eleven UI modules (Header, Sidebar, Watchlist, MarketOverview, PriceChart, PortfolioSummary, PositionsTable, PortfolioHeatmap, PnlChart, TradingPanel, ChatAssistant) are present in the DOM
+Assertions:
+- rendered text contains "FinAlly" and "$10,000"
+- the ten default ticker symbols are visible as text
+- computed background-color of the body is dark (luminance below 0.2)
+- zero console errors during load
