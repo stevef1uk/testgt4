@@ -1,20 +1,42 @@
-# Project Foundation Support Plan
+# Testing & Release Plan
 
 ## Scope
 
-Deliver the support artifacts required for local development, database
-initialization, cross-platform lifecycle commands, and CI validation.
+Deliver the testing and release artifacts for the testing-release phase:
+the Playwright end-to-end harness (config, fixtures, page objects, API helpers,
+and specs), the Docker Compose test harness with a fresh per-run data volume,
+and the backend API test module. Application UI and backend behaviour are
+owned by earlier phases and are exercised here, not reimplemented.
 
 ## Acceptance
 
-- The checked-in `.env` contains only non-secret development defaults.
-- The SQLite schema initializes idempotently with the SPEC-defined default
-  account and ten-ticker watchlist.
-- The database directory is retained with `.gitkeep`.
-- macOS and Windows scripts use the configured backend host and port.
-- `.gitignore` excludes generated local state without hiding required source
-  artifacts.
-- CI validates the support files and schema module.
+- `finally/test/pages/dashboard.page.ts` exposes `DashboardPage` with `goto()`
+  to "/" and `expectLoaded()`, which asserts the FinAlly heading, the $10,000
+  cash value, a connection indicator, and the ten default tickers.
+- `finally/test/fixtures/base.ts` provides a `dashboard` fixture that waits for
+  the SSE connection indicator to report connected before yielding the page.
+- `finally/test/api/helpers.ts` wraps health, portfolio, watchlist, trade,
+  watchlist add/remove, and chat API routes.
+- `finally/test/specs/dashboard.spec.ts` verifies first load and the health
+  endpoint.
+- `finally/test/docker-compose.test.yml` mounts a `finally-data` volume on the
+  app service and declares it at top level, so teardown with `down -v` removes
+  it and each E2E run starts from the $10,000 seed.
+- `finally/test/playwright.config.ts` runs the chromium project against the
+  backend on port 8010.
+- `finally/backend/tests/test_api.py` passes under `LLM_MOCK=true`.
+
+## Verification
+
+test -f finally/planning/PLAN.md
+test -f finally/test/playwright.config.ts
+test -f finally/test/docker-compose.test.yml
+test -f finally/test/pages/dashboard.page.ts
+test -f finally/test/fixtures/base.ts
+test -f finally/test/api/helpers.ts
+test -f finally/backend/tests/test_api.py
+test -f finally/test/e2e.spec.ts
+test -f finally/test/specs/dashboard.spec.ts
 
 ## Verification
 

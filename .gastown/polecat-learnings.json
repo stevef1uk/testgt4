@@ -40,14 +40,6 @@
       "updated_at": "2026-11-27T05:39:56Z"
     },
     {
-      "stack": "typescript",
-      "rule": "Avoid in dashboard.spec.ts: E AttributeError: 'State' object has no attribute 'repository'",
-      "source": "verify_fix",
-      "bead_path": "finally/test/specs/dashboard.spec.ts",
-      "hits": 1,
-      "updated_at": "2026-12-22T11:30:05Z"
-    },
-    {
       "stack": "python",
       "rule": "SSE generators must emit bytes on every tick, even with an empty cache, or probes hang on the first chunk.",
       "source": "agent",
@@ -60,6 +52,14 @@
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-12-22T15:43:48Z"
+    },
+    {
+      "stack": "typescript",
+      "rule": "QA lesson: tecture.md/SPEC.md",
+      "source": "qa_rework",
+      "bead_path": "finally/test/specs/dashboard.spec.ts",
+      "hits": 1,
+      "updated_at": "2026-12-22T15:55:43Z"
     }
   ]
 }

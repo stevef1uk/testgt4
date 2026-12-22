@@ -1,12 +1,18 @@
 import { test, expect } from '../fixtures/base';
+import { DEFAULT_TICKERS } from '../pages/dashboard.page';
 
 /**
- * Dashboard smoke spec: the SPA loads at "/" and the backend health endpoint
- * reports ok. Interactive assertions belong to e2e.spec.ts once the UI
- * selectors are documented in architecture.md.
+ * Dashboard spec: first load shows the FinAlly heading, the $10,000 starting
+ * cash, a connection indicator, and the ten default watchlist tickers.
  */
 test.describe('dashboard', () => {
-  test('loads the dashboard heading', async ({ dashboard }) => {
+  test('first load shows FinAlly heading, $10,000 cash, connection indicator and ten tickers', async ({ dashboard }) => {
+    await expect(dashboard.finAllyHeading).toBeVisible();
+    await expect(dashboard.cashValue).toBeVisible();
+    await expect(dashboard.connectionIndicator).toBeVisible();
+    for (const ticker of DEFAULT_TICKERS) {
+      await expect(dashboard.page.getByText(ticker, { exact: true }).first()).toBeVisible();
+    }
     await dashboard.expectLoaded();
   });
 
