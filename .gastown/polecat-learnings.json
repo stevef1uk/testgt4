@@ -41,13 +41,6 @@
     },
     {
       "stack": "python",
-      "rule": "QA lesson: {\"summary\":\"Stage 1: Docker Compose E2E verification failed; the test app reused persisted portfolio state instead of starting...",
-      "source": "qa_rework",
-      "hits": 1,
-      "updated_at": "2026-12-23T05:51:23Z"
-    },
-    {
-      "stack": "python",
       "rule": "QA lesson: {\"summary\":\"Stage 1 — Spec compliance: the test Compose harness omits the required fresh named data volume, and the backend...",
       "source": "qa_rework",
       "hits": 1,
@@ -59,6 +52,13 @@
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-12-23T07:14:27Z"
+    },
+    {
+      "stack": "python",
+      "rule": "QA lesson: {\"summary\":\"Stage 1 failed: the Docker Compose test harness does not meet the required fresh named-volume contract",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-12-23T07:18:37Z"
     }
   ]
 }
