@@ -15,8 +15,11 @@ services:
       - PORT=8010
       - LLM_MOCK=true
       - START_MARKET_TASK=1
-    volumes:
-      - finally-data:/app/db
+    # Fresh database on every E2E run: /app/db is a tmpfs mount, so the SQLite
+    # file (and portfolio state) is discarded when the container is removed and
+    # every run starts from the default $10,000 seed. No persistent volume.
+    tmpfs:
+      - /app/db
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8010/api/health', timeout=3).status == 200 else 1)"]
       interval: 5s
@@ -50,9 +53,8 @@ services:
         if [ -z "$$PW_TEST" ] || [ -z "$$PW_PW" ] || [ "$$PW_TEST" != "$$PW_PW" ] || { [ -n "$$PW_CLI" ] && [ "$$PW_CLI" != "$$PW_TEST" ]; }; then echo "PLAYWRIGHT_VERSION_MISMATCH cli=$$PW_CLI @playwright/test=$$PW_TEST playwright=$$PW_PW (manifest overlay diverged from installed Playwright; rebuild the Playwright image and keep @playwright/test pinned to the image tag)" >&2; exit 1; fi
         exec npx playwright test --project=chromium --config=test/playwright.config.ts
 
-# The app DB lives on the fresh named volume `finally-data`. Each E2E run should
-# start from an empty database and the default $10,000 seed; use `down -v` between
-# runs to discard the volume.
-
-volumes:
-  finally-data: {}
+# The app DB lives on a tmpfs mount (no named volume), so each E2E run starts
+# from an empty database and the default $10,000 seed. Run the harness with
+# `docker compose -f finally/test/docker-compose.test.yml down -v --remove-orphans`
+# before `up` (or `up --force-recreate --renew-anon-volumes`) to guarantee the
+# app container is recreated and the tmpfs is empty.
