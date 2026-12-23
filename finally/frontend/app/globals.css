@@ -1,3 +1,13 @@
+@import "tailwindcss";
+
+@theme {
+  --color-background: #0d1117;
+  --color-surface: #0b1120;
+  --color-accent: #ecad0a;
+  --color-market-blue: #209dd7;
+  --color-market-purple: #753991;
+}
+
 /* Base global styles for FinAlly — reset, box-sizing, dark theme. */
 
 *,

@@ -33,7 +33,7 @@ fi
 # Build the image if it does not yet exist.
 if ! docker image inspect finally >/dev/null 2>&1; then
   echo "Building Docker image 'finally'..."
-  docker build -f Dockerfile .. >/dev/null
+  docker build -t finally -f Dockerfile .. >/dev/null
 fi
 
 # Forward caller-exported (non-empty) variables via -e overrides.
