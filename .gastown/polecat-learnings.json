@@ -41,13 +41,6 @@
     },
     {
       "stack": "python",
-      "rule": "QA lesson: {\"summary\":\"Stage 1 failed: the Docker Compose E2E run exits with status 1, despite the host pytest and Playwright checks pass...",
-      "source": "qa_rework",
-      "hits": 1,
-      "updated_at": "2026-12-22T21:37:58Z"
-    },
-    {
-      "stack": "python",
       "rule": "QA lesson: rewound active phase testing-release → watchlist-market-ui for cited earlier-phase provider gap in finally/test/package.json",
       "source": "qa_rework",
       "hits": 1,
@@ -59,6 +52,13 @@
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-12-23T05:38:31Z"
+    },
+    {
+      "stack": "python",
+      "rule": "QA lesson: Root cause: In finally/test/docker-compose.test.yml, the playwright service command extracts the CLI version with `awk '{print...",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-12-23T05:45:32Z"
     }
   ]
 }
