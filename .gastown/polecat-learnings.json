@@ -41,13 +41,6 @@
     },
     {
       "stack": "python",
-      "rule": "QA lesson: {\"summary\":\"Stage 1 — Spec compliance: the test Compose harness omits the required fresh named data volume, and the backend...",
-      "source": "qa_rework",
-      "hits": 1,
-      "updated_at": "2026-12-23T05:55:08Z"
-    },
-    {
-      "stack": "python",
       "rule": "QA lesson: Root cause: the Compose harness (fin-yon, finally/test/docker-compose.test.yml) does not guarantee a fresh database per run; i...",
       "source": "qa_rework",
       "hits": 1,
@@ -59,6 +52,13 @@
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-12-23T07:18:37Z"
+    },
+    {
+      "stack": "python",
+      "rule": "QA lesson: {\"summary\":\"Stage 1: Docker Compose E2E failed",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-12-23T07:23:57Z"
     }
   ]
 }
