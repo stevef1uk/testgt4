@@ -13,6 +13,7 @@ cd "$ROOT"
 USER_OPENROUTER_KEY="${OPENROUTER_API_KEY:-}"
 USER_MASSIVE_KEY="${MASSIVE_API_KEY:-}"
 USER_LLM_MOCK="${LLM_MOCK:-}"
+USER_START_MARKET_TASK="${START_MARKET_TASK:-1}"
 
 if [[ ! -f .env ]]; then
   if [[ -f .env.example ]]; then
@@ -46,6 +47,9 @@ if [[ -n "$USER_MASSIVE_KEY" ]]; then
 fi
 if [[ -n "$USER_LLM_MOCK" ]]; then
   DOCKER_ENV_ARGS+=(-e "LLM_MOCK=${USER_LLM_MOCK}")
+fi
+if [[ -n "$USER_START_MARKET_TASK" ]]; then
+  DOCKER_ENV_ARGS+=(-e "START_MARKET_TASK=${USER_START_MARKET_TASK}")
 fi
 
 # SPEC run command (with any -e overrides injected before the image name).
