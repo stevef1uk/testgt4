@@ -15,8 +15,8 @@ services:
       - PORT=8010
       - LLM_MOCK=true
       - START_MARKET_TASK=1
-    tmpfs:
-      - /app/db
+    volumes:
+      - finally-data:/app/db
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8010/api/health', timeout=3).status == 200 else 1)"]
       interval: 5s
@@ -50,5 +50,9 @@ services:
         if [ -z "$$PW_TEST" ] || [ -z "$$PW_PW" ] || [ "$$PW_TEST" != "$$PW_PW" ] || { [ -n "$$PW_CLI" ] && [ "$$PW_CLI" != "$$PW_TEST" ]; }; then echo "PLAYWRIGHT_VERSION_MISMATCH cli=$$PW_CLI @playwright/test=$$PW_TEST playwright=$$PW_PW (manifest overlay diverged from installed Playwright; rebuild the Playwright image and keep @playwright/test pinned to the image tag)" >&2; exit 1; fi
         exec npx playwright test --project=chromium --config=test/playwright.config.ts
 
-# The app DB lives on tmpfs, so every run (container creation) starts from an
-# empty database and the default $10,000 seed, without relying on `down -v`.
+# The app DB lives on the fresh named volume `finally-data`. Each E2E run should
+# start from an empty database and the default $10,000 seed; use `down -v` between
+# runs to discard the volume.
+
+volumes:
+  finally-data: {}

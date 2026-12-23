@@ -41,13 +41,6 @@
     },
     {
       "stack": "python",
-      "rule": "QA lesson: {\"summary\":\"Stage 1 defect in the testing-release Docker E2E harness: the required Compose runtime check built the app and rea...",
-      "source": "qa_rework",
-      "hits": 1,
-      "updated_at": "2026-12-23T05:38:31Z"
-    },
-    {
-      "stack": "python",
       "rule": "QA lesson: Root cause: In finally/test/docker-compose.test.yml, the playwright service command extracts the CLI version with `awk '{print...",
       "source": "qa_rework",
       "hits": 1,
@@ -59,6 +52,13 @@
       "source": "qa_rework",
       "hits": 1,
       "updated_at": "2026-12-23T05:51:23Z"
+    },
+    {
+      "stack": "python",
+      "rule": "QA lesson: {\"summary\":\"Stage 1 — Spec compliance: the test Compose harness omits the required fresh named data volume, and the backend...",
+      "source": "qa_rework",
+      "hits": 1,
+      "updated_at": "2026-12-23T05:55:08Z"
     }
   ]
 }

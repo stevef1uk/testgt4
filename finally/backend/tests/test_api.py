@@ -44,7 +44,7 @@ def test_health_returns_200_with_success_body(client):
     response = client.get("/api/health")
     assert response.status_code == 200
     body = response.json()
-    assert body.get("status") in ("ok", "healthy", "success") or body
+    assert body.get("status") == "ok"
 
 
 def test_portfolio_starts_with_seeded_cash_of_10000(client):
