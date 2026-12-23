@@ -54,7 +54,7 @@ docker run -d \
   -v finally-data:/app/db \
   -p 8010:8010 \
   --env-file .env \
-  "${DOCKER_ENV_ARGS[@]}" \
+  ${DOCKER_ENV_ARGS[@]+"${DOCKER_ENV_ARGS[@]}"} \
   finally
 
 echo "FinAlly is starting at http://localhost:8010"
