@@ -47,7 +47,7 @@ services:
         PW_CLI=$(npx playwright --version 2>/dev/null | awk '{print $NF}')
         PW_TEST=$(node -p "try{require('./node_modules/@playwright/test/package.json').version}catch(e){''}" 2>/dev/null)
         PW_PW=$(node -p "try{require('./node_modules/playwright/package.json').version}catch(e){''}" 2>/dev/null)
-        if [ -z "$PW_TEST" ] || [ -z "$PW_PW" ] || [ "$PW_TEST" != "$PW_PW" ] || { [ -n "$PW_CLI" ] && [ "$PW_CLI" != "$PW_TEST" ]; }; then echo "PLAYWRIGHT_VERSION_MISMATCH cli=$PW_CLI @playwright/test=$PW_TEST playwright=$PW_PW (manifest overlay diverged from installed Playwright; rebuild the Playwright image and keep @playwright/test pinned to the image tag)" >&2; exit 1; fi
+        if [ -z "$$PW_TEST" ] || [ -z "$$PW_PW" ] || [ "$$PW_TEST" != "$$PW_PW" ] || { [ -n "$$PW_CLI" ] && [ "$$PW_CLI" != "$$PW_TEST" ]; }; then echo "PLAYWRIGHT_VERSION_MISMATCH cli=$$PW_CLI @playwright/test=$$PW_TEST playwright=$$PW_PW (manifest overlay diverged from installed Playwright; rebuild the Playwright image and keep @playwright/test pinned to the image tag)" >&2; exit 1; fi
         exec npx playwright test --project=chromium --config=test/playwright.config.ts
 
 # Fresh named volume per E2E run: the SQLite DB starts from the default $10,000 seed.
